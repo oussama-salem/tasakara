@@ -1,0 +1,115 @@
+import { PropsWithChildren, useRef } from "react";
+import {
+  ActivityIndicator,
+  Animated,
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  Text,
+  ViewStyle,
+} from "react-native";
+import * as Haptics from "expo-haptics";
+import { colors, fonts, radius, spacing } from "../theme";
+
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+
+interface AnimatedButtonProps {
+  label: string;
+  onPress: () => void;
+  variant?: ButtonVariant;
+  disabled?: boolean;
+  loading?: boolean;
+  style?: StyleProp<ViewStyle>;
+}
+
+function getVariantStyle(variant: ButtonVariant) {
+  switch (variant) {
+    case "secondary":
+      return {
+        backgroundColor: colors.secondary,
+        textColor: "#FFFFFF",
+      };
+    case "ghost":
+      return {
+        backgroundColor: "transparent",
+        textColor: colors.text,
+      };
+    case "danger":
+      return {
+        backgroundColor: colors.danger,
+        textColor: "#FFFFFF",
+      };
+    default:
+      return {
+        backgroundColor: colors.primary,
+        textColor: "#FFFFFF",
+      };
+  }
+}
+
+export function AnimatedButton({
+  label,
+  onPress,
+  variant = "primary",
+  disabled,
+  loading,
+  style,
+}: PropsWithChildren<AnimatedButtonProps>) {
+  const scale = useRef(new Animated.Value(1)).current;
+  const stylesForVariant = getVariantStyle(variant);
+
+  const animate = (to: number) => {
+    Animated.spring(scale, {
+      toValue: to,
+      friction: 6,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  return (
+    <Pressable
+      onPressIn={() => animate(0.97)}
+      onPressOut={() => animate(1)}
+      onPress={async () => {
+        if (disabled || loading) {
+          return;
+        }
+        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        onPress();
+      }}
+      disabled={disabled || loading}
+      style={style}
+    >
+      <Animated.View
+        style={[
+          buttonStyles.button,
+          { transform: [{ scale }], backgroundColor: stylesForVariant.backgroundColor },
+          disabled ? buttonStyles.disabled : null,
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator color={stylesForVariant.textColor} />
+        ) : (
+          <Text style={[buttonStyles.label, { color: stylesForVariant.textColor }]}>{label}</Text>
+        )}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+const buttonStyles = StyleSheet.create({
+  button: {
+    minHeight: 48,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.lg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  label: {
+    fontFamily: fonts.bodyStrong,
+    fontSize: 16,
+  },
+  disabled: {
+    opacity: 0.6,
+  },
+});

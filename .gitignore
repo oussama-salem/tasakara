@@ -32,6 +32,9 @@ yarn-error.*
 
 # local env files
 .env*.local
+.env
+ai chatbot api.txt
+firebase auth.txt
 
 # typescript
 *.tsbuildinfo

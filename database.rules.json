@@ -1,0 +1,120 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "tasks": {
+          "$taskId": {
+            ".validate": "newData.hasChildren(['id', 'title', 'date', 'time', 'priority', 'completed', 'createdAt', 'updatedAt', 'source'])",
+            "id": {
+              ".validate": "newData.isString() && newData.val() === $taskId"
+            },
+            "title": {
+              ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 120"
+            },
+            "date": {
+              ".validate": "newData.isString() && newData.val().matches(/^\\d{4}-\\d{2}-\\d{2}$/)"
+            },
+            "time": {
+              ".validate": "newData.isString() && newData.val().matches(/^([01]\\d|2[0-3]):([0-5]\\d)$/)"
+            },
+            "priority": {
+              ".validate": "newData.isString() && newData.val().matches(/^(low|medium|high)$/)"
+            },
+            "completed": {
+              ".validate": "newData.isBoolean()"
+            },
+            "createdAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "updatedAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "reminderAt": {
+              ".validate": "newData.isNumber() || newData.val() === null"
+            },
+            "reminderNotificationId": {
+              ".validate": "newData.isString() || newData.val() === null"
+            },
+            "source": {
+              ".validate": "newData.isString() && newData.val().matches(/^(manual|chatbot)$/)"
+            }
+          }
+        },
+        "reminders": {
+          "$reminderId": {
+            ".validate": "newData.hasChildren(['id', 'taskId', 'title', 'triggerAt', 'createdAt'])",
+            "id": {
+              ".validate": "newData.isString() && newData.val() === $reminderId"
+            },
+            "taskId": {
+              ".validate": "newData.isString() && newData.val().length > 0"
+            },
+            "title": {
+              ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 120"
+            },
+            "triggerAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "createdAt": {
+              ".validate": "newData.isNumber()"
+            }
+          }
+        },
+        "pomodoro": {
+          "settings": {
+            "workMinutes": {
+              ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() <= 120"
+            },
+            "shortBreakMinutes": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 30"
+            },
+            "longBreakMinutes": {
+              ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() <= 60"
+            },
+            "longBreakInterval": {
+              ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 8"
+            },
+            "notificationsEnabled": {
+              ".validate": "newData.isBoolean()"
+            }
+          },
+          "sessions": {
+            "$sessionId": {
+              ".validate": "newData.hasChildren(['id', 'type', 'durationSeconds', 'startedAt', 'completedAt'])",
+              "id": {
+                ".validate": "newData.isString() && newData.val() === $sessionId"
+              },
+              "type": {
+                ".validate": "newData.isString() && newData.val().matches(/^(work|short-break|long-break)$/)"
+              },
+              "durationSeconds": {
+                ".validate": "newData.isNumber() && newData.val() > 0"
+              },
+              "startedAt": {
+                ".validate": "newData.isNumber()"
+              },
+              "completedAt": {
+                ".validate": "newData.isNumber()"
+              }
+            }
+          }
+        },
+        "settings": {
+          "remindersEnabled": {
+            ".validate": "newData.isBoolean()"
+          },
+          "motivationalMode": {
+            ".validate": "newData.isBoolean()"
+          },
+          "defaultPriority": {
+            ".validate": "newData.isString() && newData.val().matches(/^(low|medium|high)$/)"
+          }
+        }
+      }
+    }
+  }
+}
