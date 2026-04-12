@@ -1,5 +1,7 @@
+import { useMemo } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
-import { colors, fonts, spacing } from "../theme";
+import { useAppTheme } from "../context/ThemeContext";
+import { fonts, spacing } from "../theme";
 
 interface LogoMarkProps {
   size?: number;
@@ -7,6 +9,9 @@ interface LogoMarkProps {
 }
 
 export function LogoMark({ size = 78, subtitle }: LogoMarkProps) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors.text, colors.textMuted), [colors.text, colors.textMuted]);
+
   return (
     <View style={styles.wrapper}>
       <Image source={require("../../assets/logo.png")} style={{ width: size, height: size }} />
@@ -16,20 +21,22 @@ export function LogoMark({ size = 78, subtitle }: LogoMarkProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  wrapper: {
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  title: {
-    fontFamily: fonts.heading,
-    fontSize: 30,
-    color: colors.text,
-    letterSpacing: 0.4,
-  },
-  subtitle: {
-    fontFamily: fonts.body,
-    color: colors.textMuted,
-    fontSize: 14,
-  },
-});
+function createStyles(text: string, textMuted: string) {
+  return StyleSheet.create({
+    wrapper: {
+      alignItems: "center",
+      gap: spacing.xs,
+    },
+    title: {
+      fontFamily: fonts.heading,
+      fontSize: 30,
+      color: text,
+      letterSpacing: 0.4,
+    },
+    subtitle: {
+      fontFamily: fonts.body,
+      color: textMuted,
+      fontSize: 14,
+    },
+  });
+}

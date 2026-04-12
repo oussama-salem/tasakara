@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
+import { LinearGradient } from "expo-linear-gradient";
 import { useAuth } from "../context/AuthContext";
+import { useAppTheme } from "../context/ThemeContext";
 import { usePomodoro } from "../hooks/usePomodoro";
-import { colors, fonts, gradients, radius, spacing } from "../theme";
+import { fonts, radius, spacing } from "../theme";
 import { AnimatedButton } from "../components/AnimatedButton";
 import { GlassCard } from "../components/GlassCard";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { formatDuration } from "../utils/date";
-import { LinearGradient } from "expo-linear-gradient";
 import { PomodoroSessionType } from "../types";
 
 const CIRCLE_SIZE = 240;
@@ -35,6 +36,8 @@ function modeToLabel(mode: PomodoroSessionType) {
 
 export function PomodoroScreen() {
   const { user } = useAuth();
+  const { colors, gradients } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { settings, sessions, updateSettings, saveSession } = usePomodoro(user?.uid);
 
   const [mode, setMode] = useState<PomodoroSessionType>("work");
@@ -174,7 +177,7 @@ export function PomodoroScreen() {
               cx={CIRCLE_SIZE / 2}
               cy={CIRCLE_SIZE / 2}
               r={RADIUS}
-              stroke="#F1D9C7"
+              stroke={colors.border}
               strokeWidth={STROKE}
               fill="none"
             />
@@ -254,116 +257,124 @@ export function PomodoroScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  hero: {
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: "#F2C9AD",
-    padding: spacing.lg,
-    gap: spacing.xs,
-  },
-  title: {
-    fontFamily: fonts.heading,
-    fontSize: 28,
-    color: colors.text,
-  },
-  subtitle: {
-    fontFamily: fonts.body,
-    color: colors.textMuted,
-  },
-  timerCard: {
-    alignItems: "center",
-  },
-  circleContainer: {
-    width: CIRCLE_SIZE,
-    height: CIRCLE_SIZE,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  circleOverlay: {
-    position: "absolute",
-    alignItems: "center",
-    gap: 4,
-  },
-  modeLabel: {
-    fontFamily: fonts.bodyStrong,
-    color: colors.textMuted,
-    fontSize: 13,
-  },
-  timeLabel: {
-    fontFamily: fonts.heading,
-    color: colors.text,
-    fontSize: 44,
-  },
-  modeSwitch: {
-    flexDirection: "row",
-    gap: spacing.xs,
-    width: "100%",
-  },
-  modeButton: {
-    flex: 1,
-  },
-  controls: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    width: "100%",
-  },
-  controlButton: {
-    flex: 1,
-  },
-  sectionTitle: {
-    fontFamily: fonts.heading,
-    fontSize: 20,
-    color: colors.text,
-  },
-  settingsRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  settingCol: {
-    flex: 1,
-    gap: 4,
-  },
-  settingLabel: {
-    fontFamily: fonts.bodyStrong,
-    color: colors.textMuted,
-    fontSize: 13,
-  },
-  settingInput: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.cardSoft,
-    borderRadius: radius.md,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    fontFamily: fonts.bodyStrong,
-    color: colors.text,
-    fontSize: 16,
-    textAlign: "center",
-  },
-  sessionRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: spacing.xs,
-    borderBottomWidth: 1,
-    borderColor: colors.border,
-  },
-  sessionType: {
-    fontFamily: fonts.bodyStrong,
-    color: colors.text,
-  },
-  sessionMeta: {
-    fontFamily: fonts.body,
-    color: colors.textMuted,
-  },
-  empty: {
-    fontFamily: fonts.body,
-    color: colors.textMuted,
-    textAlign: "center",
-  },
-  status: {
-    color: colors.secondary,
-    fontFamily: fonts.bodyStrong,
-    textAlign: "center",
-  },
-});
+function createStyles(colors: {
+  border: string;
+  cardSoft: string;
+  secondary: string;
+  text: string;
+  textMuted: string;
+}) {
+  return StyleSheet.create({
+    hero: {
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.lg,
+      gap: spacing.xs,
+    },
+    title: {
+      fontFamily: fonts.heading,
+      fontSize: 28,
+      color: colors.text,
+    },
+    subtitle: {
+      fontFamily: fonts.body,
+      color: colors.textMuted,
+    },
+    timerCard: {
+      alignItems: "center",
+    },
+    circleContainer: {
+      width: CIRCLE_SIZE,
+      height: CIRCLE_SIZE,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    circleOverlay: {
+      position: "absolute",
+      alignItems: "center",
+      gap: 4,
+    },
+    modeLabel: {
+      fontFamily: fonts.bodyStrong,
+      color: colors.textMuted,
+      fontSize: 13,
+    },
+    timeLabel: {
+      fontFamily: fonts.heading,
+      color: colors.text,
+      fontSize: 44,
+    },
+    modeSwitch: {
+      flexDirection: "row",
+      gap: spacing.xs,
+      width: "100%",
+    },
+    modeButton: {
+      flex: 1,
+    },
+    controls: {
+      flexDirection: "row",
+      gap: spacing.sm,
+      width: "100%",
+    },
+    controlButton: {
+      flex: 1,
+    },
+    sectionTitle: {
+      fontFamily: fonts.heading,
+      fontSize: 20,
+      color: colors.text,
+    },
+    settingsRow: {
+      flexDirection: "row",
+      gap: spacing.sm,
+    },
+    settingCol: {
+      flex: 1,
+      gap: 4,
+    },
+    settingLabel: {
+      fontFamily: fonts.bodyStrong,
+      color: colors.textMuted,
+      fontSize: 13,
+    },
+    settingInput: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.cardSoft,
+      borderRadius: radius.md,
+      paddingVertical: spacing.xs,
+      paddingHorizontal: spacing.sm,
+      fontFamily: fonts.bodyStrong,
+      color: colors.text,
+      fontSize: 16,
+      textAlign: "center",
+    },
+    sessionRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      paddingVertical: spacing.xs,
+      borderBottomWidth: 1,
+      borderColor: colors.border,
+    },
+    sessionType: {
+      fontFamily: fonts.bodyStrong,
+      color: colors.text,
+    },
+    sessionMeta: {
+      fontFamily: fonts.body,
+      color: colors.textMuted,
+    },
+    empty: {
+      fontFamily: fonts.body,
+      color: colors.textMuted,
+      textAlign: "center",
+    },
+    status: {
+      color: colors.secondary,
+      fontFamily: fonts.bodyStrong,
+      textAlign: "center",
+    },
+  });
+}

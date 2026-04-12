@@ -11,8 +11,9 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
+import { useAppTheme } from "../context/ThemeContext";
 import { useTasks } from "../hooks/useTasks";
-import { colors, fonts, radius, spacing } from "../theme";
+import { fonts, radius, spacing } from "../theme";
 import { formatDateLabel, formatTimeLabel } from "../utils/date";
 import { getValidationMessage } from "../utils/validation";
 import { AnimatedButton } from "../components/AnimatedButton";
@@ -22,7 +23,10 @@ import { ScreenContainer } from "../components/ScreenContainer";
 import { TaskEditorModal } from "../components/TaskEditorModal";
 import { Task, TaskInput } from "../types";
 
-function priorityColor(priority: Task["priority"]) {
+function priorityColor(
+  priority: Task["priority"],
+  colors: { highPriority: string; lowPriority: string; mediumPriority: string },
+) {
   if (priority === "high") {
     return colors.highPriority;
   }
@@ -34,6 +38,19 @@ function priorityColor(priority: Task["priority"]) {
 
 export function TasksScreen() {
   const { user } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useMemo(
+    () =>
+      createStyles({
+        border: colors.border,
+        primary: colors.primary,
+        secondary: colors.secondary,
+        text: colors.text,
+        textMuted: colors.textMuted,
+      }),
+    [colors.border, colors.primary, colors.secondary, colors.text, colors.textMuted],
+  );
+
   const { width } = useWindowDimensions();
   const [taskEditorVisible, setTaskEditorVisible] = useState(false);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
@@ -140,7 +157,7 @@ export function TasksScreen() {
                     {formatDateLabel(item.date)} at {formatTimeLabel(item.time)}
                   </Text>
                 </View>
-                <View style={[styles.priorityBadge, { backgroundColor: priorityColor(item.priority) }]}>
+                <View style={[styles.priorityBadge, { backgroundColor: priorityColor(item.priority, colors) }]}>
                   <Text style={styles.priorityText}>{item.priority.toUpperCase()}</Text>
                 </View>
               </View>
@@ -181,105 +198,113 @@ export function TasksScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  header: {
-    alignItems: "center",
-  },
-  summaryRow: {
-    gap: spacing.sm,
-  },
-  summaryRowWide: {
-    flexDirection: "row",
-  },
-  summaryCard: {
-    flex: 1,
-  },
-  summaryCardWide: {
-    minHeight: 98,
-  },
-  summaryLabel: {
-    fontFamily: fonts.bodyStrong,
-    color: colors.textMuted,
-    fontSize: 13,
-  },
-  summaryValue: {
-    fontFamily: fonts.heading,
-    color: colors.text,
-    fontSize: 30,
-  },
-  summaryTask: {
-    fontFamily: fonts.bodyStrong,
-    color: colors.text,
-    fontSize: 16,
-  },
-  listContent: {
-    paddingTop: spacing.sm,
-  },
-  taskCard: {
-    gap: spacing.md,
-  },
-  taskTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  checkbox: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.full,
-    borderWidth: 2,
-    borderColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  checkboxDone: {
-    backgroundColor: colors.primary,
-  },
-  taskTitleBlock: {
-    flex: 1,
-    gap: 2,
-  },
-  taskTitle: {
-    fontFamily: fonts.bodyStrong,
-    fontSize: 17,
-    color: colors.text,
-  },
-  taskDone: {
-    textDecorationLine: "line-through",
-    color: colors.textMuted,
-  },
-  taskMeta: {
-    fontFamily: fonts.body,
-    color: colors.textMuted,
-    fontSize: 13,
-  },
-  priorityBadge: {
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-  },
-  priorityText: {
-    color: "#2A1F15",
-    fontFamily: fonts.bodyStrong,
-    fontSize: 11,
-  },
-  taskActions: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  actionButton: {
-    flex: 1,
-  },
-  empty: {
-    textAlign: "center",
-    color: colors.textMuted,
-    fontFamily: fonts.body,
-    marginTop: spacing.md,
-  },
-  statusMessage: {
-    color: colors.secondary,
-    fontFamily: fonts.bodyStrong,
-    textAlign: "center",
-    fontSize: 13,
-  },
-});
+function createStyles(colors: {
+  border: string;
+  primary: string;
+  secondary: string;
+  text: string;
+  textMuted: string;
+}) {
+  return StyleSheet.create({
+    header: {
+      alignItems: "center",
+    },
+    summaryRow: {
+      gap: spacing.sm,
+    },
+    summaryRowWide: {
+      flexDirection: "row",
+    },
+    summaryCard: {
+      flex: 1,
+    },
+    summaryCardWide: {
+      minHeight: 98,
+    },
+    summaryLabel: {
+      fontFamily: fonts.bodyStrong,
+      color: colors.textMuted,
+      fontSize: 13,
+    },
+    summaryValue: {
+      fontFamily: fonts.heading,
+      color: colors.text,
+      fontSize: 30,
+    },
+    summaryTask: {
+      fontFamily: fonts.bodyStrong,
+      color: colors.text,
+      fontSize: 16,
+    },
+    listContent: {
+      paddingTop: spacing.sm,
+    },
+    taskCard: {
+      gap: spacing.md,
+    },
+    taskTitleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+    checkbox: {
+      width: 28,
+      height: 28,
+      borderRadius: radius.full,
+      borderWidth: 2,
+      borderColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    checkboxDone: {
+      backgroundColor: colors.primary,
+    },
+    taskTitleBlock: {
+      flex: 1,
+      gap: 2,
+    },
+    taskTitle: {
+      fontFamily: fonts.bodyStrong,
+      fontSize: 17,
+      color: colors.text,
+    },
+    taskDone: {
+      textDecorationLine: "line-through",
+      color: colors.textMuted,
+    },
+    taskMeta: {
+      fontFamily: fonts.body,
+      color: colors.textMuted,
+      fontSize: 13,
+    },
+    priorityBadge: {
+      borderRadius: radius.full,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 4,
+    },
+    priorityText: {
+      color: "#2A1F15",
+      fontFamily: fonts.bodyStrong,
+      fontSize: 11,
+    },
+    taskActions: {
+      flexDirection: "row",
+      gap: spacing.sm,
+    },
+    actionButton: {
+      flex: 1,
+    },
+    empty: {
+      textAlign: "center",
+      color: colors.textMuted,
+      fontFamily: fonts.body,
+      marginTop: spacing.md,
+    },
+    statusMessage: {
+      color: colors.secondary,
+      fontFamily: fonts.bodyStrong,
+      textAlign: "center",
+      fontSize: 13,
+    },
+  });
+}

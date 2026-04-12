@@ -25,40 +25,77 @@ const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
 
 let auth: Auth;
 
-if (Platform.OS === "web") {
-  auth = getAuth(app);
-  setPersistence(auth, browserLocalPersistence).catch(() => {
-    // Persistence can fail in locked-down browsers; Firebase still works in-memory.
-  });
-} else {
-  const reactNativePersistence = {
-    type: "LOCAL" as const,
+interface ReactNativePersistenceAdapter {
+  type: "LOCAL";
+  _isAvailable: () => Promise<boolean>;
+  _set: (key: string, value: unknown) => Promise<void>;
+  _get: <T>(key: string) => Promise<T | null>;
+  _remove: (key: string) => Promise<void>;
+  _addListener: (key: string, listener: (value?: unknown) => void) => void;
+  _removeListener: (key: string, listener: (value?: unknown) => void) => void;
+}
+
+function createReactNativePersistence(): ReactNativePersistenceAdapter {
+  return {
+    type: "LOCAL",
     async _isAvailable() {
-      return true;
+      try {
+        const probeKey = "@taskara/auth/persistence-check";
+        await AsyncStorage.setItem(probeKey, "1");
+        await AsyncStorage.removeItem(probeKey);
+        return true;
+      } catch {
+        return false;
+      }
     },
     async _set(key: string, value: unknown) {
       await AsyncStorage.setItem(key, JSON.stringify(value));
     },
     async _get<T>(key: string) {
       const stored = await AsyncStorage.getItem(key);
-      return stored ? (JSON.parse(stored) as T) : null;
+      if (!stored) {
+        return null;
+      }
+      try {
+        return JSON.parse(stored) as T;
+      } catch {
+        return stored as T;
+      }
     },
     async _remove(key: string) {
       await AsyncStorage.removeItem(key);
     },
-    _addListener() {
+    _addListener(_key: string, _listener: (value?: unknown) => void) {
       // AsyncStorage has no native key listener API.
     },
-    _removeListener() {
+    _removeListener(_key: string, _listener: (value?: unknown) => void) {
       // AsyncStorage has no native key listener API.
     },
   };
+}
 
+function isAlreadyInitializedError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  return error.message.toLowerCase().includes("already-initialized");
+}
+
+if (Platform.OS === "web") {
+  auth = getAuth(app);
+  setPersistence(auth, browserLocalPersistence).catch(() => {
+    // Persistence can fail in locked-down browsers; Firebase still works in-memory.
+  });
+} else {
   try {
     auth = initializeAuth(app, {
-      persistence: reactNativePersistence as never,
+      persistence: createReactNativePersistence() as never,
     });
-  } catch {
+  } catch (error) {
+    if (!isAlreadyInitializedError(error)) {
+      throw error;
+    }
+    // Reuse the existing instance when auth was initialized elsewhere.
     auth = getAuth(app);
   }
 }

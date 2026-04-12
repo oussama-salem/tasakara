@@ -103,6 +103,58 @@
             }
           }
         },
+        "profile": {
+          ".validate": "newData.hasChildren(['username', 'email', 'gender'])",
+          "username": {
+            ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 40"
+          },
+          "email": {
+            ".validate": "newData.isString() && newData.val().matches(/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/)"
+          },
+          "gender": {
+            ".validate": "newData.isString() && newData.val().matches(/^(male|female)$/)"
+          }
+        },
+        "period": {
+          "cycleLength": {
+            ".validate": "newData.isNumber() && newData.val() >= 18 && newData.val() <= 45"
+          },
+          "periodDuration": {
+            ".validate": "(newData.isNumber() && newData.val() >= 1 && newData.val() <= 10) || newData.val() === null"
+          },
+          "prediction": {
+            ".validate": "newData.val() === null || newData.hasChildren(['nextPeriodDate', 'ovulationDate', 'fertilityWindowStart', 'fertilityWindowEnd', 'updatedAt'])",
+            "nextPeriodDate": {
+              ".validate": "newData.isString() && newData.val().matches(/^\\d{4}-\\d{2}-\\d{2}$/)"
+            },
+            "ovulationDate": {
+              ".validate": "newData.isString() && newData.val().matches(/^\\d{4}-\\d{2}-\\d{2}$/)"
+            },
+            "fertilityWindowStart": {
+              ".validate": "newData.isString() && newData.val().matches(/^\\d{4}-\\d{2}-\\d{2}$/)"
+            },
+            "fertilityWindowEnd": {
+              ".validate": "newData.isString() && newData.val().matches(/^\\d{4}-\\d{2}-\\d{2}$/)"
+            },
+            "updatedAt": {
+              ".validate": "newData.isNumber()"
+            }
+          },
+          "startDates": {
+            "$recordId": {
+              ".validate": "newData.hasChildren(['date', 'timestamp'])",
+              "date": {
+                ".validate": "newData.isString() && newData.val().matches(/^\\d{4}-\\d{2}-\\d{2}$/)"
+              },
+              "timestamp": {
+                ".validate": "newData.isNumber() && newData.val() > 0"
+              },
+              "durationDays": {
+                ".validate": "(newData.isNumber() && newData.val() >= 1 && newData.val() <= 10) || newData.val() === null"
+              }
+            }
+          }
+        },
         "settings": {
           "remindersEnabled": {
             ".validate": "newData.isBoolean()"
@@ -112,6 +164,35 @@
           },
           "defaultPriority": {
             ".validate": "newData.isString() && newData.val().matches(/^(low|medium|high)$/)"
+          },
+          "theme": {
+            ".validate": "newData.isString() && newData.val().matches(/^(sunset|mint-bloom|ocean-breeze|berry-blush)$/)"
+          }
+        },
+        "activity": {
+          "lastActive": {
+            ".validate": "newData.isNumber()"
+          },
+          "inactivityNotificationId": {
+            ".validate": "newData.isString() || newData.val() === null"
+          },
+          "inactivityScheduledAt": {
+            ".validate": "newData.isNumber() || newData.val() === null"
+          },
+          "lastInactivityMessageIndex": {
+            ".validate": "newData.isNumber() || newData.val() === null"
+          },
+          "pendingTasksNotificationId": {
+            ".validate": "newData.isString() || newData.val() === null"
+          },
+          "pendingTasksScheduledAt": {
+            ".validate": "newData.isNumber() || newData.val() === null"
+          },
+          "lastPendingTasksNotificationAt": {
+            ".validate": "newData.isNumber() || newData.val() === null"
+          },
+          "lastCompletionNotificationAt": {
+            ".validate": "newData.isNumber() || newData.val() === null"
           }
         }
       }

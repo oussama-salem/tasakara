@@ -21,13 +21,27 @@
         "backgroundColor": "#FFF6EF"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.anonymous.tasakara"
     },
     "web": {
       "favicon": "./assets/logo.png"
     },
     "plugins": [
-      "expo-font"
-    ]
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/logo.png",
+          "color": "#FFF6EF",
+          "defaultChannel": "taskara-main"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "2fea261a-9fab-4c5d-97be-dc9921bf5336"
+      }
+    }
   }
 }

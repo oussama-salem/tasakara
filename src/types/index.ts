@@ -1,5 +1,7 @@
 export type TaskPriority = "low" | "medium" | "high";
 export type TaskSource = "manual" | "chatbot";
+export type UserGender = "male" | "female";
+export type ThemeKey = "sunset" | "mint-bloom" | "ocean-breeze" | "berry-blush";
 
 export interface Task {
   id: string;
@@ -53,6 +55,35 @@ export interface UserSettings {
   remindersEnabled: boolean;
   motivationalMode: boolean;
   defaultPriority: TaskPriority;
+  theme: ThemeKey;
+}
+
+export interface UserProfile {
+  username: string;
+  email: string;
+  gender: UserGender;
+}
+
+export interface PeriodStartRecord {
+  id: string;
+  date: string;
+  timestamp: number;
+  durationDays: number | null;
+}
+
+export interface PeriodPrediction {
+  nextPeriodDate: string;
+  ovulationDate: string;
+  fertilityWindowStart: string;
+  fertilityWindowEnd: string;
+  updatedAt: number;
+}
+
+export interface PeriodData {
+  cycleLength: number;
+  periodDuration: number | null;
+  startDates: PeriodStartRecord[];
+  prediction: PeriodPrediction | null;
 }
 
 export interface ParsedTaskDraft {

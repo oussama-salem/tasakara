@@ -1,17 +1,31 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { parseTaskCommand } from "../services/chatbotService";
 import { useAuth } from "../context/AuthContext";
+import { useAppTheme } from "../context/ThemeContext";
 import { useTasks } from "../hooks/useTasks";
-import { colors, fonts, gradients, radius, spacing } from "../theme";
+import { fonts, radius, spacing } from "../theme";
 import { AnimatedButton } from "../components/AnimatedButton";
 import { GlassCard } from "../components/GlassCard";
 import { ScreenContainer } from "../components/ScreenContainer";
 import { ParsedTaskDraft } from "../types";
-import { LinearGradient } from "expo-linear-gradient";
 
 export function AssistantScreen() {
   const { user } = useAuth();
+  const { colors, gradients } = useAppTheme();
+  const styles = useMemo(
+    () =>
+      createStyles({
+        border: colors.border,
+        cardSoft: colors.cardSoft,
+        secondary: colors.secondary,
+        text: colors.text,
+        textMuted: colors.textMuted,
+      }),
+    [colors.border, colors.cardSoft, colors.secondary, colors.text, colors.textMuted],
+  );
+
   const { create } = useTasks(user?.uid);
   const [command, setCommand] = useState("");
   const [draft, setDraft] = useState<ParsedTaskDraft | null>(null);
@@ -28,7 +42,7 @@ export function AssistantScreen() {
 
       if (result.usedFallback) {
         setInfo(
-          `Cloud AI APIs were unavailable, so Taskara used a free local parser for this command.`,
+          "Cloud AI APIs were unavailable, so Taskara used a free local parser for this command.",
         );
       } else {
         setInfo(`Parsed by ${result.provider.toUpperCase()} with confidence ${Math.round(result.draft.confidence * 100)}%.`);
@@ -119,68 +133,76 @@ export function AssistantScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  hero: {
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: "#CDE7DF",
-    gap: spacing.xs,
-  },
-  title: {
-    fontFamily: fonts.heading,
-    fontSize: 27,
-    color: colors.text,
-  },
-  subtitle: {
-    fontFamily: fonts.body,
-    color: colors.textMuted,
-    lineHeight: 20,
-  },
-  label: {
-    fontFamily: fonts.bodyStrong,
-    color: colors.textMuted,
-    fontSize: 13,
-  },
-  input: {
-    minHeight: 108,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    fontFamily: fonts.body,
-    color: colors.text,
-    backgroundColor: colors.cardSoft,
-    fontSize: 15,
-  },
-  resultTitle: {
-    fontFamily: fonts.heading,
-    fontSize: 22,
-    color: colors.text,
-    marginBottom: spacing.xs,
-  },
-  resultRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    borderBottomWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: spacing.xs,
-  },
-  resultLabel: {
-    fontFamily: fonts.bodyStrong,
-    color: colors.textMuted,
-    fontSize: 13,
-  },
-  resultValue: {
-    fontFamily: fonts.bodyStrong,
-    color: colors.text,
-    fontSize: 14,
-  },
-  info: {
-    textAlign: "center",
-    color: colors.secondary,
-    fontFamily: fonts.bodyStrong,
-    lineHeight: 20,
-  },
-});
+function createStyles(colors: {
+  border: string;
+  cardSoft: string;
+  secondary: string;
+  text: string;
+  textMuted: string;
+}) {
+  return StyleSheet.create({
+    hero: {
+      borderRadius: radius.lg,
+      padding: spacing.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: spacing.xs,
+    },
+    title: {
+      fontFamily: fonts.heading,
+      fontSize: 27,
+      color: colors.text,
+    },
+    subtitle: {
+      fontFamily: fonts.body,
+      color: colors.textMuted,
+      lineHeight: 20,
+    },
+    label: {
+      fontFamily: fonts.bodyStrong,
+      color: colors.textMuted,
+      fontSize: 13,
+    },
+    input: {
+      minHeight: 108,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.md,
+      fontFamily: fonts.body,
+      color: colors.text,
+      backgroundColor: colors.cardSoft,
+      fontSize: 15,
+    },
+    resultTitle: {
+      fontFamily: fonts.heading,
+      fontSize: 22,
+      color: colors.text,
+      marginBottom: spacing.xs,
+    },
+    resultRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      borderBottomWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: spacing.xs,
+    },
+    resultLabel: {
+      fontFamily: fonts.bodyStrong,
+      color: colors.textMuted,
+      fontSize: 13,
+    },
+    resultValue: {
+      fontFamily: fonts.bodyStrong,
+      color: colors.text,
+      fontSize: 14,
+    },
+    info: {
+      textAlign: "center",
+      color: colors.secondary,
+      fontFamily: fonts.bodyStrong,
+      lineHeight: 20,
+    },
+  });
+}

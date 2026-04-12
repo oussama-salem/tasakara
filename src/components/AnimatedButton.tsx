@@ -9,7 +9,8 @@ import {
   ViewStyle,
 } from "react-native";
 import * as Haptics from "expo-haptics";
-import { colors, fonts, radius, spacing } from "../theme";
+import { useAppTheme } from "../context/ThemeContext";
+import { fonts, radius, spacing } from "../theme";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -22,7 +23,15 @@ interface AnimatedButtonProps {
   style?: StyleProp<ViewStyle>;
 }
 
-function getVariantStyle(variant: ButtonVariant) {
+function getVariantStyle(
+  variant: ButtonVariant,
+  colors: {
+    danger: string;
+    primary: string;
+    secondary: string;
+    text: string;
+  },
+) {
   switch (variant) {
     case "secondary":
       return {
@@ -55,8 +64,9 @@ export function AnimatedButton({
   loading,
   style,
 }: PropsWithChildren<AnimatedButtonProps>) {
+  const { colors } = useAppTheme();
   const scale = useRef(new Animated.Value(1)).current;
-  const stylesForVariant = getVariantStyle(variant);
+  const stylesForVariant = getVariantStyle(variant, colors);
 
   const animate = (to: number) => {
     Animated.spring(scale, {

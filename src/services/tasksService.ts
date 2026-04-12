@@ -11,8 +11,14 @@ import {
 import { database } from "../config/firebase";
 import { Task, TaskInput } from "../types";
 import { combineDateAndTime } from "../utils/date";
+import { resolveTaskReminderTimestamp } from "../utils/notification";
 import { taskSchema } from "../utils/validation";
-import { cancelScheduledReminder, scheduleTaskReminder } from "./notificationService";
+import {
+  cancelScheduledReminder,
+  scheduleTaskReminder,
+  sendTaskCompletionNotification,
+  syncSmartPendingTasksNotification,
+} from "./notificationService";
 
 interface StoredTask extends Task {
   reminderNotificationId?: string | null;
@@ -90,7 +96,8 @@ async function fetchTask(uid: string, taskId: string): Promise<StoredTask | null
 export async function createTask(uid: string, input: TaskInput): Promise<Task> {
   const validated = taskSchema.parse(input);
   const now = Date.now();
-  const reminderAt = combineDateAndTime(validated.date, validated.time);
+  const dueAt = combineDateAndTime(validated.date, validated.time);
+  const reminderAt = resolveTaskReminderTimestamp(dueAt, now);
   const taskRef = push(ref(database, `${basePath(uid)}/tasks`));
 
   if (!taskRef.key) {
@@ -110,9 +117,12 @@ export async function createTask(uid: string, input: TaskInput): Promise<Task> {
     source: input.source ?? "manual",
   };
 
-  const reminderNotificationId = await scheduleTaskReminder(task);
+  const reminderNotificationId = await scheduleTaskReminder(uid, task);
   await set(taskRef, { ...task, reminderNotificationId });
   await syncReminder(uid, task);
+  void syncSmartPendingTasksNotification(uid).catch(() => {
+    // Smart notifications are best-effort and should not block task creation.
+  });
   return task;
 }
 
@@ -129,6 +139,7 @@ export async function updateTask(uid: string, taskId: string, input: TaskInput):
   }
 
   const updatedAt = Date.now();
+  const dueAt = combineDateAndTime(validated.date, validated.time);
   const task: Task = {
     id: taskId,
     title: validated.title,
@@ -138,23 +149,97 @@ export async function updateTask(uid: string, taskId: string, input: TaskInput):
     completed: existing.completed ?? false,
     createdAt: existing.createdAt ?? updatedAt,
     updatedAt,
-    reminderAt: combineDateAndTime(validated.date, validated.time),
+    reminderAt: resolveTaskReminderTimestamp(dueAt, updatedAt),
     source: existing.source ?? input.source ?? "manual",
   };
 
-  const reminderNotificationId = await scheduleTaskReminder(task);
+  const reminderNotificationId = await scheduleTaskReminder(uid, task);
   await update(ref(database, `${basePath(uid)}/tasks/${taskId}`), {
     ...task,
     reminderNotificationId,
   });
   await syncReminder(uid, task);
+  void syncSmartPendingTasksNotification(uid).catch(() => {
+    // Smart notifications are best-effort and should not block task updates.
+  });
   return task;
 }
 
 export async function toggleTaskCompletion(uid: string, taskId: string, completed: boolean) {
-  await update(ref(database, `${basePath(uid)}/tasks/${taskId}`), {
+  const existing = await fetchTask(uid, taskId);
+  if (!existing) {
+    throw new Error("Task not found.");
+  }
+
+  const updatedAt = Date.now();
+  const updates: {
+    completed: boolean;
+    reminderAt?: number | null;
+    reminderNotificationId?: string | null;
+    updatedAt: number;
+  } = {
     completed,
-    updatedAt: Date.now(),
+    updatedAt,
+  };
+
+  if (completed) {
+    updates.reminderAt = null;
+    updates.reminderNotificationId = null;
+    if (existing.reminderNotificationId) {
+      await cancelScheduledReminder(existing.reminderNotificationId);
+    }
+  } else {
+    if (existing.reminderNotificationId) {
+      await cancelScheduledReminder(existing.reminderNotificationId);
+    }
+    const dueAt = combineDateAndTime(existing.date ?? "", existing.time ?? "");
+    const reminderAt = resolveTaskReminderTimestamp(dueAt, updatedAt);
+    updates.reminderAt = reminderAt;
+
+    if (reminderAt) {
+      const reminderTask: Task = {
+        id: taskId,
+        title: existing.title ?? "",
+        date: existing.date ?? "",
+        time: existing.time ?? "",
+        priority: existing.priority ?? "medium",
+        completed: false,
+        createdAt: existing.createdAt ?? updatedAt,
+        updatedAt,
+        reminderAt,
+        source: existing.source ?? "manual",
+      };
+      updates.reminderNotificationId = await scheduleTaskReminder(uid, reminderTask);
+    } else {
+      updates.reminderNotificationId = null;
+    }
+  }
+
+  await update(ref(database, `${basePath(uid)}/tasks/${taskId}`), updates);
+  const nextReminderAt = Object.prototype.hasOwnProperty.call(updates, "reminderAt")
+    ? updates.reminderAt ?? null
+    : existing.reminderAt ?? null;
+  await syncReminder(uid, {
+    id: taskId,
+    title: existing.title ?? "",
+    date: existing.date ?? "",
+    time: existing.time ?? "",
+    priority: existing.priority ?? "medium",
+    completed,
+    createdAt: existing.createdAt ?? updatedAt,
+    updatedAt,
+    reminderAt: nextReminderAt,
+    source: existing.source ?? "manual",
+  });
+
+  if (completed && !existing.completed) {
+    void sendTaskCompletionNotification(uid, existing.title ?? "your task").catch(() => {
+      // Completion notifications are best-effort.
+    });
+  }
+
+  void syncSmartPendingTasksNotification(uid).catch(() => {
+    // Smart notifications are best-effort and should not block task updates.
   });
 }
 
@@ -168,4 +253,8 @@ export async function deleteTask(uid: string, taskId: string) {
     remove(ref(database, `${basePath(uid)}/tasks/${taskId}`)),
     remove(ref(database, `${basePath(uid)}/reminders/${taskId}`)),
   ]);
+
+  void syncSmartPendingTasksNotification(uid).catch(() => {
+    // Smart notifications are best-effort and should not block task deletion.
+  });
 }

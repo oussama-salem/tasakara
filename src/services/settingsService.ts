@@ -6,6 +6,7 @@ const defaultUserSettings: UserSettings = {
   remindersEnabled: true,
   motivationalMode: true,
   defaultPriority: "medium",
+  theme: "sunset",
 };
 
 const settingsPath = (uid: string) => `users/${uid}/settings`;

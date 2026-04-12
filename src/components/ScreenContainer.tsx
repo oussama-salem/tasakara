@@ -9,7 +9,8 @@ import {
   ViewStyle,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { gradients, spacing } from "../theme";
+import { useAppTheme } from "../context/ThemeContext";
+import { spacing } from "../theme";
 
 interface ScreenContainerProps extends PropsWithChildren {
   scroll?: boolean;
@@ -17,6 +18,8 @@ interface ScreenContainerProps extends PropsWithChildren {
 }
 
 export function ScreenContainer({ children, scroll = true, contentStyle }: ScreenContainerProps) {
+  const { gradients } = useAppTheme();
+
   const content = (
     <View style={[styles.content, contentStyle]}>
       {children}
@@ -26,8 +29,23 @@ export function ScreenContainer({ children, scroll = true, contentStyle }: Scree
   return (
     <LinearGradient colors={gradients.hero} style={styles.gradient}>
       <SafeAreaView style={styles.safe}>
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.safe}>
-          {scroll ? <ScrollView contentContainerStyle={styles.scroll}>{content}</ScrollView> : content}
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 18}
+          style={styles.safe}
+        >
+          {scroll ? (
+            <ScrollView
+              keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.scroll}
+              showsVerticalScrollIndicator={false}
+            >
+              {content}
+            </ScrollView>
+          ) : (
+            content
+          )}
         </KeyboardAvoidingView>
       </SafeAreaView>
     </LinearGradient>

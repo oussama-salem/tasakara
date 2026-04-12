@@ -4,6 +4,7 @@ import { useFonts } from "expo-font";
 import { Poppins_700Bold } from "@expo-google-fonts/poppins";
 import { Nunito_500Medium, Nunito_700Bold } from "@expo-google-fonts/nunito";
 import { AuthProvider } from "./src/context/AuthContext";
+import { ThemeProvider } from "./src/context/ThemeContext";
 import { AppNavigator } from "./src/navigation/AppNavigator";
 import { colors } from "./src/theme";
 
@@ -31,8 +32,10 @@ export default function App() {
 
   return (
     <AuthProvider>
-      <StatusBar style="dark" />
-      <AppNavigator />
+      <ThemeProvider>
+        <StatusBar style="dark" />
+        <AppNavigator />
+      </ThemeProvider>
     </AuthProvider>
   );
 }
