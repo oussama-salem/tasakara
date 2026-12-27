@@ -1,73 +1,68 @@
-import { useEffect, useRef } from "react";
-import { AppState, AppStateStatus } from "react-native";
-import { UserGender } from "../types";
+import { useEffect, useState } from "react";
+import { AppState } from "react-native";
+import { usePlanner } from "../context/PlannerContext";
 import {
-  initializeNotificationRuntime,
-  recordUserActivity,
-  syncNotificationPreference,
+  clearNotifications,
+  reconcile,
+  reminderList,
 } from "../services/notificationService";
-
-interface UseNotificationManagerArgs {
-  gender: UserGender;
-  notificationsEnabled: boolean;
-  uid: string | undefined;
-}
-
-export function useNotificationManager({
-  uid,
-  gender,
-  notificationsEnabled,
-}: UseNotificationManagerArgs) {
-  const appState = useRef<AppStateStatus>(AppState.currentState);
-  const previousPreference = useRef<boolean | null>(null);
-
+import { useUserSettings } from "./useUserSettings";
+import { usePeriodTracker } from "./usePeriodTracker";
+import { cycleReminders } from "../services/periodService";
+export function useNotificationManager(uid?: string) {
+  const store = usePlanner(),
+    { settings, device } = useUserSettings(),
+    { periodData } = usePeriodTracker();
+  const [tick, refresh] = useState(0);
+  const [issue, setIssue] = useState("");
+  const { known, data } = store.current;
+  const { deadline } = store.timer;
+  const alerts = store.settings.notificationsEnabled;
+  const failed = store.failed;
   useEffect(() => {
-    const cleanup = initializeNotificationRuntime();
-    return cleanup;
-  }, []);
-
-  useEffect(() => {
-    if (!uid) {
-      previousPreference.current = null;
-      return;
-    }
-
-    appState.current = AppState.currentState;
-    const preferenceChanged = previousPreference.current !== notificationsEnabled;
-    previousPreference.current = notificationsEnabled;
-
-    if (preferenceChanged) {
-      void syncNotificationPreference(uid, notificationsEnabled, gender).catch(() => {
-        // Preference sync is best-effort and should not block the UI.
-      });
-    }
-
-    if (!notificationsEnabled) {
-      return;
-    }
-
-    if (!preferenceChanged) {
-      void recordUserActivity(uid, gender).catch(() => {
-        // Activity tracking is best-effort and should not block the UI.
-      });
-    }
-
-    const subscription = AppState.addEventListener("change", (nextState) => {
-      const wasInactive =
-        appState.current === "background" || appState.current === "inactive";
-      appState.current = nextState;
-
-      if (!wasInactive || nextState !== "active") {
-        return;
-      }
-
-      void recordUserActivity(uid, gender).catch(() => {
-        // Activity tracking is best-effort and should not block the UI.
-      });
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") refresh((n) => n + 1);
     });
-
+    return () => sub.remove();
+  }, []);
+  useEffect(
+    () => () => {
+      if (uid) void clearNotifications().catch(() => {});
+    },
+    [uid],
+  );
+  useEffect(() => {
+    if (!uid || !known) return;
+    let active = true;
+    setIssue("");
+    const list = reminderList(
+      Object.values(data.tasks ?? {}),
+      device,
+      alerts ? deadline : 0,
+      settings.showPeriod ? cycleReminders(periodData, device) : [],
+      settings.motivationalMode,
+    );
+    void reconcile(settings.remindersEnabled && !failed, device, list, () => {
+      if (active) setIssue("Alerts blocked by device settings.");
+    }).catch(() => {
+      if (active) setIssue("Alerts could not be scheduled.");
+    });
     return () => {
-      subscription.remove();
+      active = false;
     };
-  }, [gender, notificationsEnabled, uid]);
+  }, [
+    uid,
+    known,
+    data.tasks,
+    device,
+    deadline,
+    alerts,
+    periodData,
+    settings.showPeriod,
+    settings.remindersEnabled,
+    settings.motivationalMode,
+    tick,
+    failed,
+  ]);
+  return issue;
 }

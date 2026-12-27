@@ -1,81 +1,61 @@
 import {
   PropsWithChildren,
   createContext,
-  useCallback,
-  useContext,
   useEffect,
-  useMemo,
   useState,
+  useMemo,
+  useContext,
 } from "react";
-import { useAuth } from "./AuthContext";
-import {
-  defaultThemeKey,
-  getThemePalette,
-  themeOptions,
-  ThemeColors,
-  ThemeGradients,
-} from "../theme";
-import { subscribeToUserSettings, updateUserSettings } from "../services/settingsService";
+import { AccessibilityInfo, useColorScheme } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { getThemePalette, themeOptions, sizes } from "../theme";
 import { ThemeKey } from "../types";
-
-interface ThemeContextValue {
-  themeKey: ThemeKey;
-  colors: ThemeColors;
-  gradients: ThemeGradients;
-  themeOptions: typeof themeOptions;
-  setTheme: (theme: ThemeKey) => Promise<void>;
-}
-
-const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
-
-export function ThemeProvider({ children }: PropsWithChildren) {
-  const { user } = useAuth();
-  const [themeKey, setThemeKey] = useState<ThemeKey>(defaultThemeKey);
-
+import { useUserSettings } from "../hooks/useUserSettings";
+function useAppearance() {
+  const { settings, device, update } = useUserSettings();
+  const system = useColorScheme();
+  const [reduced, reduce] = useState(true);
   useEffect(() => {
-    if (!user?.uid) {
-      setThemeKey(defaultThemeKey);
-      return;
-    }
-
-    const unsubscribe = subscribeToUserSettings(user.uid, (settings) => {
-      setThemeKey(settings.theme ?? defaultThemeKey);
-    });
-
-    return () => unsubscribe();
-  }, [user?.uid]);
-
-  const setTheme = useCallback(
-    async (theme: ThemeKey) => {
-      setThemeKey(theme);
-      if (!user?.uid) {
-        return;
-      }
-      await updateUserSettings(user.uid, { theme });
-    },
-    [user?.uid],
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then(reduce)
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      reduce,
+    );
+    return () => sub.remove();
+  }, []);
+  const dark =
+    device.appearance === "dark" ||
+    (device.appearance === "system" && system === "dark");
+  const palette = useMemo(
+    () => getThemePalette(settings.theme, dark),
+    [settings.theme, dark],
   );
-
-  const palette = useMemo(() => getThemePalette(themeKey), [themeKey]);
-
-  const value = useMemo<ThemeContextValue>(
-    () => ({
-      themeKey,
-      colors: palette.colors,
-      gradients: palette.gradients,
-      themeOptions,
-      setTheme,
-    }),
-    [palette.colors, palette.gradients, setTheme, themeKey],
-  );
-
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return {
+    ...palette,
+    themeKey: settings.theme,
+    themeOptions,
+    setTheme: (theme: ThemeKey) => update({ theme }),
+    dark,
+    reduced,
+    fr: device.language === "Français",
+    haptics: device.haptics,
+    duration: reduced ? 0 : sizes.duration,
+  };
 }
-
+const Context = createContext<ReturnType<typeof useAppearance> | null>(null);
+export function ThemeProvider({ children }: PropsWithChildren) {
+  const value = useAppearance();
+  return (
+    <Context.Provider value={value}>
+      <StatusBar style={value.dark ? "light" : "dark"} />
+      {children}
+    </Context.Provider>
+  );
+}
 export function useAppTheme() {
-  const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error("useAppTheme must be used within ThemeProvider.");
-  }
-  return context;
+  const c = useContext(Context);
+  if (!c) throw Error("Missing theme");
+  return c;
 }

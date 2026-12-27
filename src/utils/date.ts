@@ -10,13 +10,28 @@ export function combineDateAndTime(date: string, time: string): number | null {
 
   const [year, month, day] = date.split("-").map(Number);
   const [hours, minutes] = time.split(":").map(Number);
-  const timestamp = new Date(year, month - 1, day, hours, minutes, 0, 0).getTime();
-  return Number.isNaN(timestamp) ? null : timestamp;
+  const timestamp = new Date(
+    year,
+    month - 1,
+    day,
+    hours,
+    minutes,
+    0,
+    0,
+  ).getTime();
+  const actual = new Date(timestamp);
+  return actual.getFullYear() === year &&
+    actual.getMonth() === month - 1 &&
+    actual.getDate() === day &&
+    actual.getHours() === hours &&
+    actual.getMinutes() === minutes
+    ? timestamp
+    : null;
 }
 
 export function formatDateLabel(date: string): string {
-  const timestamp = new Date(date).getTime();
-  if (Number.isNaN(timestamp)) {
+  const timestamp = combineDateAndTime(date, "12:00");
+  if (timestamp === null) {
     return date;
   }
   return format(timestamp, "EEE, MMM d");
@@ -27,7 +42,7 @@ export function formatTimeLabel(time: string): string {
     return time;
   }
   const [hours, minutes] = time.split(":").map(Number);
-  const date = new Date();
+  const date = new Date(2000, 0, 1);
   date.setHours(hours, minutes, 0, 0);
   return format(date, "hh:mm a");
 }

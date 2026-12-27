@@ -1,31 +1,21 @@
-import { onValue, ref, update, type Unsubscribe } from "firebase/database";
-import { database } from "../config/firebase";
-import { UserSettings } from "../types";
-
-const defaultUserSettings: UserSettings = {
-  remindersEnabled: true,
+import type { UserSettings } from "../types";
+export const defaultUserSettings: UserSettings = {
+  remindersEnabled: false,
   motivationalMode: true,
   defaultPriority: "medium",
   theme: "sunset",
 };
-
-const settingsPath = (uid: string) => `users/${uid}/settings`;
-
-export function subscribeToUserSettings(
-  uid: string,
-  callback: (settings: UserSettings) => void,
-): Unsubscribe {
-  return onValue(ref(database, settingsPath(uid)), (snapshot) => {
-    const raw = snapshot.val() as Partial<UserSettings> | null;
-    callback({
-      ...defaultUserSettings,
-      ...(raw ?? {}),
-    });
-  });
-}
-
-export async function updateUserSettings(uid: string, settings: Partial<UserSettings>) {
-  await update(ref(database, settingsPath(uid)), settings);
-}
-
-export { defaultUserSettings };
+export const deviceDefaults = {
+  appearance: "system" as "system" | "light" | "dark",
+  language: "English" as "English" | "Français",
+  sound: true,
+  haptics: true,
+  privateReminders: false,
+  earlyDays: 2,
+  reminderTime: "09:00",
+  estimatedDay: true,
+  ovulationReminder: false,
+  showTitles: false,
+  cloudAssistant: false,
+};
+export type DeviceSettings = typeof deviceDefaults;

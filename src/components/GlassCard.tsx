@@ -9,7 +9,10 @@ interface GlassCardProps extends PropsWithChildren {
 
 export function GlassCard({ children, style }: GlassCardProps) {
   const { colors } = useAppTheme();
-  const styles = useMemo(() => createStyles(colors.border, colors.card), [colors.border, colors.card]);
+  const styles = useMemo(
+    () => createStyles(colors.border, colors.card),
+    [colors.border, colors.card],
+  );
 
   return <View style={[styles.card, shadow, style]}>{children}</View>;
 }

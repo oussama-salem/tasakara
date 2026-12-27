@@ -42,3 +42,14 @@ firebase auth.txt
 # generated native folders
 /ios
 /android
+
+*-debug.log
+.firebase/
+*.keystore
+*.pfx
+
+# Local engineering notes, build artifacts and signing material
+/CODEX_PROGRESS.md
+*.apk
+*.aab
+*.dpapi

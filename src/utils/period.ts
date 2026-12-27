@@ -3,7 +3,7 @@ import { PeriodPrediction, PeriodStartRecord } from "../types";
 
 function ensureIsoDate(date: string): Date | null {
   const parsed = parseISO(date);
-  if (!isValid(parsed)) {
+  if (!isValid(parsed) || format(parsed, "yyyy-MM-dd") !== date) {
     return null;
   }
   return parsed;
@@ -41,6 +41,8 @@ export function calculatePredictionFromHistory(
     return null;
   }
 
-  const latest = [...startDates].sort((a, b) => b.timestamp - a.timestamp)[0];
+  const latest = [...startDates].sort((a, b) =>
+    b.date.localeCompare(a.date),
+  )[0];
   return calculatePeriodPrediction(latest.date, cycleLength);
 }

@@ -16,8 +16,18 @@ describe("period prediction", () => {
   it("uses the latest period start from history", () => {
     const prediction = calculatePredictionFromHistory(
       [
-        { id: "1", date: "2026-03-01", timestamp: 1709251200000, durationDays: 5 },
-        { id: "2", date: "2026-04-03", timestamp: 1712102400000, durationDays: 4 },
+        {
+          id: "1",
+          date: "2026-03-01",
+          timestamp: 1709251200000,
+          durationDays: 5,
+        },
+        {
+          id: "2",
+          date: "2026-04-03",
+          timestamp: 1712102400000,
+          durationDays: 4,
+        },
       ],
       30,
     );

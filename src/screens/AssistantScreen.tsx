@@ -1,208 +1,116 @@
-import { useMemo, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { parseTaskCommand } from "../services/chatbotService";
-import { useAuth } from "../context/AuthContext";
-import { useAppTheme } from "../context/ThemeContext";
+import { useState } from "react";
+import { Keyboard, View } from "react-native";
+import { parseTaskCommand, splitCommands } from "../services/chatbotService";
 import { useTasks } from "../hooks/useTasks";
-import { fonts, radius, spacing } from "../theme";
+import { useUserSettings } from "../hooks/useUserSettings";
+import { auth } from "../config/firebase";
+import { useAppTheme } from "../context/ThemeContext";
 import { AnimatedButton } from "../components/AnimatedButton";
 import { GlassCard } from "../components/GlassCard";
 import { ScreenContainer } from "../components/ScreenContainer";
+import { TaskEditorModal } from "../components/TaskEditorModal";
+import { Label, Field, row } from "../components/Controls";
 import { ParsedTaskDraft } from "../types";
-
+import { getValidationMessage } from "../utils/validation";
 export function AssistantScreen() {
-  const { user } = useAuth();
-  const { colors, gradients } = useAppTheme();
-  const styles = useMemo(
-    () =>
-      createStyles({
-        border: colors.border,
-        cardSoft: colors.cardSoft,
-        secondary: colors.secondary,
-        text: colors.text,
-        textMuted: colors.textMuted,
-      }),
-    [colors.border, colors.cardSoft, colors.secondary, colors.text, colors.textMuted],
-  );
-
-  const { create } = useTasks(user?.uid);
-  const [command, setCommand] = useState("");
-  const [draft, setDraft] = useState<ParsedTaskDraft | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  const parseCommand = async () => {
-    setLoading(true);
-    setInfo(null);
+  const { create } = useTasks(),
+    { device } = useUserSettings(),
+    { fr } = useAppTheme();
+  const [text, type] = useState(""),
+    [drafts, set] = useState<ParsedTaskDraft[]>([]),
+    [loading, busy] = useState(false);
+  const [history, remember] = useState<string[]>([]),
+    [info, show] = useState(""),
+    [selected, choose] = useState<ParsedTaskDraft | null>(null);
+  async function parse() {
+    Keyboard.dismiss();
+    busy(true);
+    show("");
+    set([]);
     try {
-      const result = await parseTaskCommand(command);
-      setDraft(result.draft);
-
-      if (result.usedFallback) {
-        setInfo(
-          "Cloud AI APIs were unavailable, so Taskara used a free local parser for this command.",
-        );
-      } else {
-        setInfo(`Parsed by ${result.provider.toUpperCase()} with confidence ${Math.round(result.draft.confidence * 100)}%.`);
-      }
-    } catch (error) {
-      setInfo(error instanceof Error ? error.message : "Could not parse command.");
+      const lines = splitCommands(text);
+      if (!lines.length) throw Error("Describe a task first.");
+      const token = device.cloudAssistant
+        ? await auth.currentUser?.getIdToken().catch(() => undefined)
+        : undefined;
+      const result = await Promise.all(
+        lines.map((line) => parseTaskCommand(line, token)),
+      );
+      set(result.map((r) => r.draft));
+      remember((h) => [text, ...h].slice(0, 8));
+      type("");
+      show(
+        result.some((r) => r.usedFallback)
+          ? "Parsed on this device. Review before saving."
+          : "Review each suggestion before saving.",
+      );
+    } catch (e) {
+      show(getValidationMessage(e));
     } finally {
-      setLoading(false);
+      busy(false);
     }
-  };
-
-  const saveDraft = async () => {
-    if (!draft) {
-      return;
-    }
-    setSaving(true);
-    setInfo(null);
-    try {
-      await create({
-        title: draft.title,
-        date: draft.date,
-        time: draft.time,
-        priority: draft.priority,
-        source: "chatbot",
-      });
-      setInfo("Task saved to Firebase and synced to all devices.");
-      setCommand("");
-      setDraft(null);
-    } catch (error) {
-      setInfo(error instanceof Error ? error.message : "Failed to save parsed task.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
+  }
   return (
     <ScreenContainer>
-      <LinearGradient colors={gradients.assistant} style={styles.hero}>
-        <Text style={styles.title}>AI Task Assistant</Text>
-        <Text style={styles.subtitle}>
-          Try: "Add task tomorrow at 3PM to revise chapter 5 with high priority"
-        </Text>
-      </LinearGradient>
-
+      <Label big>{fr ? "Assistant" : "Task assistant"}</Label>
       <GlassCard>
-        <Text style={styles.label}>Command</Text>
-        <TextInput
+        <Label>What do you want to remember?</Label>
+        <Label muted>
+          Try “Call Sara tomorrow at 3 pm”. Use a new line for each task, up to
+          eight.
+        </Label>
+        <Field
           multiline
-          numberOfLines={4}
-          value={command}
-          onChangeText={setCommand}
-          placeholder="Add task tomorrow at 3PM..."
-          placeholderTextColor={colors.textMuted}
-          style={styles.input}
-          textAlignVertical="top"
+          maxLength={1000}
+          style={{ minHeight: 90, textAlignVertical: "top" }}
+          placeholder="Describe a task…"
+          value={text}
+          onChangeText={type}
         />
-        <AnimatedButton label="Parse Command" onPress={parseCommand} loading={loading} />
+        <AnimatedButton
+          label="Preview tasks"
+          onPress={parse}
+          loading={loading}
+        />
       </GlassCard>
-
-      {loading ? <ActivityIndicator color={colors.primary} /> : null}
-
-      {draft ? (
-        <GlassCard>
-          <Text style={styles.resultTitle}>Structured Task</Text>
-          <View style={styles.resultRow}>
-            <Text style={styles.resultLabel}>Title</Text>
-            <Text style={styles.resultValue}>{draft.title}</Text>
+      {!!info && <Label muted>{info}</Label>}
+      {drafts.map((d, i) => (
+        <GlassCard key={i}>
+          <Label title>{d.title}</Label>
+          <Label>
+            {d.date} · {d.time} · {d.priority}
+          </Label>
+          {!!d.clarification && <Label muted>{d.clarification}</Label>}
+          <View style={row}>
+            <AnimatedButton label="Review & save" onPress={() => choose(d)} />
+            <AnimatedButton
+              variant="ghost"
+              label="Dismiss"
+              onPress={() => set((prev) => prev.filter((v) => v !== d))}
+            />
           </View>
-          <View style={styles.resultRow}>
-            <Text style={styles.resultLabel}>Date</Text>
-            <Text style={styles.resultValue}>{draft.date}</Text>
-          </View>
-          <View style={styles.resultRow}>
-            <Text style={styles.resultLabel}>Time</Text>
-            <Text style={styles.resultValue}>{draft.time}</Text>
-          </View>
-          <View style={styles.resultRow}>
-            <Text style={styles.resultLabel}>Priority</Text>
-            <Text style={styles.resultValue}>{draft.priority}</Text>
-          </View>
-
-          <AnimatedButton label="Save Parsed Task" variant="secondary" onPress={saveDraft} loading={saving} />
         </GlassCard>
-      ) : null}
-
-      {info ? <Text style={styles.info}>{info}</Text> : null}
+      ))}
+      {!!history.length && (
+        <GlassCard>
+          <Label>Recent requests · this session</Label>
+          {history.map((h, i) => (
+            <Label key={i} muted>
+              {h}
+            </Label>
+          ))}
+        </GlassCard>
+      )}
+      <TaskEditorModal
+        visible={!!selected}
+        task={selected}
+        onClose={() => choose(null)}
+        onSubmit={async (input) => {
+          await create({ ...input, source: "chatbot" });
+          set((prev) => prev.filter((v) => v !== selected));
+          show("Task added.");
+        }}
+      />
     </ScreenContainer>
   );
-}
-
-function createStyles(colors: {
-  border: string;
-  cardSoft: string;
-  secondary: string;
-  text: string;
-  textMuted: string;
-}) {
-  return StyleSheet.create({
-    hero: {
-      borderRadius: radius.lg,
-      padding: spacing.lg,
-      borderWidth: 1,
-      borderColor: colors.border,
-      gap: spacing.xs,
-    },
-    title: {
-      fontFamily: fonts.heading,
-      fontSize: 27,
-      color: colors.text,
-    },
-    subtitle: {
-      fontFamily: fonts.body,
-      color: colors.textMuted,
-      lineHeight: 20,
-    },
-    label: {
-      fontFamily: fonts.bodyStrong,
-      color: colors.textMuted,
-      fontSize: 13,
-    },
-    input: {
-      minHeight: 108,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: spacing.md,
-      fontFamily: fonts.body,
-      color: colors.text,
-      backgroundColor: colors.cardSoft,
-      fontSize: 15,
-    },
-    resultTitle: {
-      fontFamily: fonts.heading,
-      fontSize: 22,
-      color: colors.text,
-      marginBottom: spacing.xs,
-    },
-    resultRow: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      borderBottomWidth: 1,
-      borderColor: colors.border,
-      paddingVertical: spacing.xs,
-    },
-    resultLabel: {
-      fontFamily: fonts.bodyStrong,
-      color: colors.textMuted,
-      fontSize: 13,
-    },
-    resultValue: {
-      fontFamily: fonts.bodyStrong,
-      color: colors.text,
-      fontSize: 14,
-    },
-    info: {
-      textAlign: "center",
-      color: colors.secondary,
-      fontFamily: fonts.bodyStrong,
-      lineHeight: 20,
-    },
-  });
 }

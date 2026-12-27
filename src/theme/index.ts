@@ -156,16 +156,81 @@ const themePalettes: Record<ThemeKey, ThemePalette> = {
   },
 };
 
-export const themeOptions = (Object.entries(themePalettes) as [ThemeKey, ThemePalette][]).map(
-  ([key, value]) => ({
-    key,
-    label: value.label,
-    color: value.colors.primary,
-  }),
-);
+export const themeOptions = (
+  Object.entries(themePalettes) as [ThemeKey, ThemePalette][]
+).map(([key, value]) => ({
+  key,
+  label: value.label,
+  color: value.colors.primary,
+}));
 
-export function getThemePalette(themeKey: ThemeKey) {
-  return themePalettes[themeKey] ?? themePalettes[defaultThemeKey];
+export const sizes = {
+  icon: 22,
+  button: 48,
+  body: 16,
+  heading: 26,
+  duration: 230,
+  disabledOpacity: 0.55,
+};
+export function getThemePalette(
+  themeKey: ThemeKey,
+  dark = false,
+): ThemePalette {
+  const base = themePalettes[themeKey] ?? themePalettes.sunset;
+  const deep =
+    {
+      sunset: "#A94028",
+      "mint-bloom": "#146848",
+      "ocean-breeze": "#1E60A5",
+      "berry-blush": "#A32958",
+    }[themeKey] ?? "#A94028";
+  if (!dark)
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: deep,
+        primaryDark: deep,
+        secondary: "#147169",
+        danger: "#A62C4B",
+        textMuted: "#625962",
+        success: "#17644D",
+      },
+    };
+  const tint = base.colors.primary;
+  const shade =
+    {
+      sunset: "#382723",
+      "mint-bloom": "#18362F",
+      "ocean-breeze": "#1A2D46",
+      "berry-blush": "#3A2539",
+    }[themeKey] ?? "#382723";
+  return {
+    ...base,
+    colors: {
+      ...base.colors,
+      background: "#181820",
+      backgroundAlt: shade,
+      card: "#24242F",
+      cardSoft: "#30303E",
+      text: "#FFF9F3",
+      textMuted: "#CEC6D0",
+      primary: tint,
+      primaryDark: "#FBE6D5",
+      secondary: "#74D7C5",
+      danger: "#FF9AAE",
+      border: "#494552",
+      tabBarBackground: "#21212C",
+      success: "#74D7C5",
+    },
+    gradients: {
+      hero: [shade, "#181820", "#181820"],
+      card: ["#252530", "#24242F"],
+      pomodoro: [shade, "#24242F", shade],
+      period: ["#40233A", "#302335", "#26202B"],
+      assistant: ["#193735", "#24242F"],
+    },
+  };
 }
 
 // Backward-compatible static tokens for bootstrapping and tests.

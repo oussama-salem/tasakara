@@ -1,4 +1,7 @@
-import { pickDifferentRandomIndex, resolveTaskReminderTimestamp } from "../utils/notification";
+import {
+  pickDifferentRandomIndex,
+  resolveTaskReminderTimestamp,
+} from "../utils/notification";
 
 describe("notification utilities", () => {
   it("avoids repeating the previous inactivity message index", () => {
@@ -18,19 +21,25 @@ describe("notification utilities", () => {
   it("schedules reminders 1 hour before when possible", () => {
     const now = 1_000_000;
     const dueAt = now + 4 * 60 * 60 * 1000;
-    expect(resolveTaskReminderTimestamp(dueAt, now)).toBe(dueAt - 60 * 60 * 1000);
+    expect(resolveTaskReminderTimestamp(dueAt, now)).toBe(
+      dueAt - 60 * 60 * 1000,
+    );
   });
 
   it("falls back to 30 minutes before when 1 hour is too late", () => {
     const now = 1_000_000;
     const dueAt = now + 45 * 60 * 1000;
-    expect(resolveTaskReminderTimestamp(dueAt, now)).toBe(dueAt - 30 * 60 * 1000);
+    expect(resolveTaskReminderTimestamp(dueAt, now)).toBe(
+      dueAt - 30 * 60 * 1000,
+    );
   });
 
   it("falls back to 10 minutes before when needed", () => {
     const now = 1_000_000;
     const dueAt = now + 20 * 60 * 1000;
-    expect(resolveTaskReminderTimestamp(dueAt, now)).toBe(dueAt - 10 * 60 * 1000);
+    expect(resolveTaskReminderTimestamp(dueAt, now)).toBe(
+      dueAt - 10 * 60 * 1000,
+    );
   });
 
   it("skips reminders when the task is already too close", () => {

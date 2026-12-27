@@ -1,262 +1,291 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState, useRef } from "react";
 import {
-  KeyboardAvoidingView,
   Modal,
-  Platform,
-  Pressable,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
   StyleSheet,
-  Text,
-  TextInput,
   View,
+  Text,
+  Pressable,
 } from "react-native";
+import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { format } from "date-fns";
-import { Task, TaskInput, TaskPriority } from "../types";
+import { TaskInput } from "../types";
 import { useAppTheme } from "../context/ThemeContext";
-import { fonts, radius, spacing } from "../theme";
+import { useUserSettings } from "../hooks/useUserSettings";
+import { combineDateAndTime } from "../utils/date";
+import { taskSchema, getValidationMessage } from "../utils/validation";
 import { AnimatedButton } from "./AnimatedButton";
-import { GlassCard } from "./GlassCard";
 
-interface TaskEditorModalProps {
+import { Label, Field, Choices, row } from "./Controls";
+type Props = {
   visible: boolean;
-  task?: Task | null;
-  loading?: boolean;
+  task?: TaskInput | null;
+  editing?: boolean;
   onClose: () => void;
-  onSubmit: (input: TaskInput) => Promise<void>;
+  onSubmit: (task: TaskInput) => Promise<unknown>;
+};
+export function TaskEditorModal(props: Props) {
+  return props.visible ? <Editor {...props} /> : null;
 }
-
-const priorities: TaskPriority[] = ["low", "medium", "high"];
-
-function getDefaultValues() {
-  const now = new Date(Date.now() + 60 * 60 * 1000);
-  return {
-    title: "",
-    date: format(now, "yyyy-MM-dd"),
-    time: format(now, "HH:mm"),
-    priority: "medium" as TaskPriority,
-  };
-}
-
-export function TaskEditorModal({ visible, task, loading, onClose, onSubmit }: TaskEditorModalProps) {
-  const { colors } = useAppTheme();
-  const styles = useMemo(
-    () =>
-      createStyles({
-        backgroundAlt: colors.backgroundAlt,
-        border: colors.border,
-        cardSoft: colors.cardSoft,
-        primary: colors.primary,
-        primaryDark: colors.primaryDark,
-        text: colors.text,
-        textMuted: colors.textMuted,
-      }),
-    [
-      colors.backgroundAlt,
-      colors.border,
-      colors.cardSoft,
-      colors.primary,
-      colors.primaryDark,
-      colors.text,
-      colors.textMuted,
-    ],
+const leads = [
+  "Smart",
+  "Off",
+  "1 min",
+  "10 min",
+  "30 min",
+  "1 hour",
+  "1 day",
+  "Custom",
+] as const;
+const mins = [-2, -1, 1, 10, 30, 60, 1440];
+function Editor({ task, editing, onSubmit, onClose }: Props) {
+  const { colors, reduced, fr } = useAppTheme(),
+    { settings } = useUserSettings(),
+    insets = useSafeAreaInsets();
+  const [data, set] = useState<TaskInput>(() => {
+    const d = new Date(Date.now() + 3600000);
+    return (
+      task ?? {
+        title: "",
+        date: format(d, "yyyy-MM-dd"),
+        time: format(d, "HH:mm"),
+        priority: settings.defaultPriority,
+      }
+    );
+  });
+  const [notes, changeNotes] = useState(
+    data.checklist?.map((c) => c.label).join("\n") ?? "",
   );
-
-  const defaults = useMemo(() => getDefaultValues(), []);
-  const [title, setTitle] = useState(defaults.title);
-  const [date, setDate] = useState(defaults.date);
-  const [time, setTime] = useState(defaults.time);
-  const [priority, setPriority] = useState<TaskPriority>(defaults.priority);
-
-  useEffect(() => {
-    if (task) {
-      setTitle(task.title);
-      setDate(task.date);
-      setTime(task.time);
-      setPriority(task.priority);
-      return;
+  const [extra, expand] = useState(
+    !!(data.description || data.checklist || data.category),
+  );
+  const [error, show] = useState(""),
+    [busy, lock] = useState(false);
+  const [custom, change] = useState(String(data.reminderMinutes ?? 15));
+  const initial = mins.indexOf(
+    data.reminderMinutes === 0 ? 1 : (data.reminderMinutes ?? -2),
+  );
+  const [lead, select] = useState<(typeof leads)[number]>(
+    leads[initial] ?? "Custom",
+  );
+  const saving = useRef(false);
+  function patch(p: Partial<TaskInput>) {
+    set((prev) => ({ ...prev, ...p }));
+    show("");
+  }
+  function pick(mode: "date" | "time") {
+    DateTimePickerAndroid.open({
+      mode,
+      is24Hour: true,
+      value: new Date(combineDateAndTime(data.date, data.time) ?? Date.now()),
+      onChange: (e, d) => {
+        if (e.type === "set" && d)
+          patch({
+            [mode]: format(d, mode === "date" ? "yyyy-MM-dd" : "HH:mm"),
+          });
+      },
+    });
+  }
+  async function save() {
+    if (saving.current) return;
+    saving.current = true;
+    lock(true);
+    try {
+      const reminderMinutes =
+        lead === "Custom" ? Number(custom) : mins[leads.indexOf(lead)];
+      if (
+        lead === "Custom" &&
+        (!custom.trim() ||
+          reminderMinutes < 1 ||
+          !Number.isInteger(reminderMinutes))
+      )
+        throw Error("Enter at least one minute.");
+      const checklist = notes
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((label, i) => ({
+          label,
+          done: data.checklist?.[i]?.label === label && data.checklist[i].done,
+        }));
+      const values = taskSchema.parse({ ...data, reminderMinutes, checklist });
+      await onSubmit({ ...values, source: data.source });
+      onClose();
+    } catch (e) {
+      show(getValidationMessage(e));
+    } finally {
+      saving.current = false;
+      lock(false);
     }
-    setTitle(defaults.title);
-    setDate(defaults.date);
-    setTime(defaults.time);
-    setPriority(defaults.priority);
-  }, [defaults.date, defaults.priority, defaults.time, defaults.title, task, visible]);
-
+  }
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible
+      transparent
+      animationType={reduced ? "none" : "slide"}
+      onRequestClose={() => {
+        if (!busy) onClose();
+      }}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
-        style={styles.overlay}
+        style={{
+          flex: 1,
+          justifyContent: "flex-end",
+          paddingTop: insets.top + 8,
+          backgroundColor: "#23172D66",
+        }}
       >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={busy ? undefined : onClose}
+        />
+        <View
+          style={{
+            alignSelf: "center",
+            width: "100%",
+            maxWidth: 620,
+            maxHeight: "100%",
+            borderTopLeftRadius: 28,
+            borderTopRightRadius: 28,
+            backgroundColor: colors.card,
+            paddingBottom: insets.bottom + 8,
+          }}
         >
-          <GlassCard style={styles.card}>
-            <Text style={styles.title}>{task ? "Edit Task" : "New Task"}</Text>
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Title</Text>
-              <TextInput
-                value={title}
-                onChangeText={setTitle}
-                placeholder="Study calculus chapter 4"
-                placeholderTextColor={colors.textMuted}
-                style={styles.input}
-                autoFocus
-              />
-            </View>
-
-            <View style={styles.row}>
-              <View style={[styles.fieldGroup, styles.half]}>
-                <Text style={styles.label}>Date</Text>
-                <TextInput
-                  value={date}
-                  onChangeText={setDate}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor={colors.textMuted}
-                  style={styles.input}
-                />
-              </View>
-
-              <View style={[styles.fieldGroup, styles.half]}>
-                <Text style={styles.label}>Time</Text>
-                <TextInput
-                  value={time}
-                  onChangeText={setTime}
-                  placeholder="HH:mm"
-                  placeholderTextColor={colors.textMuted}
-                  style={styles.input}
-                />
-              </View>
-            </View>
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Priority</Text>
-              <View style={styles.priorityRow}>
-                {priorities.map((value) => {
-                  const selected = priority === value;
-                  return (
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ padding: 18, gap: 12 }}
+          >
+            <Label title>
+              {editing
+                ? fr
+                  ? "Modifier la tâche"
+                  : "Edit task"
+                : fr
+                  ? "Nouvelle tâche"
+                  : "New task"}
+            </Label>
+            <Field
+              label={fr ? "Titre" : "Title"}
+              placeholder="What needs doing?"
+              value={data.title}
+              onChangeText={(title) => patch({ title })}
+              maxLength={120}
+              returnKeyType="done"
+            />
+            <View style={row}>
+              {(["date", "time"] as const).map((mode) => (
+                <View style={{ flexGrow: 1 }} key={mode}>
+                  {Platform.OS === "android" ? (
                     <Pressable
-                      key={value}
-                      onPress={() => setPriority(value)}
-                      style={[styles.priorityPill, selected ? styles.prioritySelected : null]}
+                      accessibilityRole="button"
+                      onPress={() => pick(mode)}
+                      style={{
+                        borderRadius: 16,
+                        padding: 12,
+                        backgroundColor: colors.cardSoft,
+                      }}
                     >
-                      <Text style={[styles.priorityLabel, selected ? styles.priorityLabelSelected : null]}>
-                        {value.toUpperCase()}
-                      </Text>
+                      <Label muted>{mode === "date" ? "Date" : "Time"}</Label>
+                      <Label>{data[mode]}</Label>
                     </Pressable>
-                  );
-                })}
-              </View>
+                  ) : (
+                    <Field
+                      label={mode}
+                      value={data[mode]}
+                      onChangeText={(v) => patch({ [mode]: v })}
+                    />
+                  )}
+                </View>
+              ))}
             </View>
-
-            <View style={styles.actions}>
-              <AnimatedButton label="Cancel" variant="ghost" onPress={onClose} style={styles.actionItem} />
-              <AnimatedButton
-                label={task ? "Save" : "Add Task"}
-                onPress={() => onSubmit({ title, date, time, priority })}
-                loading={loading}
-                style={styles.actionItem}
+            <Label muted>Priority</Label>
+            <Choices
+              values={["low", "medium", "high"] as const}
+              value={data.priority}
+              onChange={(priority) => patch({ priority })}
+            />
+            <Label muted>Repeat</Label>
+            <Choices
+              values={["none", "daily", "weekly", "monthly"] as const}
+              value={data.repeat ?? "none"}
+              onChange={(repeat) => patch({ repeat })}
+            />
+            <Label muted>
+              Remind me
+              {!settings.remindersEnabled ? " · alerts off in Settings" : ""}
+            </Label>
+            <Choices
+              values={leads}
+              value={lead}
+              onChange={(v) => {
+                select(v);
+                if (v === "Custom" && Number(custom) < 1) change("15");
+              }}
+            />
+            {lead === "Custom" && (
+              <Field
+                keyboardType="numeric"
+                label="Minutes before (1–10080)"
+                value={custom}
+                onChangeText={change}
               />
-            </View>
-          </GlassCard>
-        </ScrollView>
+            )}
+            <AnimatedButton
+              variant="ghost"
+              label={extra ? "Hide details" : "+ Notes, category & checklist"}
+              onPress={() => expand(!extra)}
+            />
+            {extra && (
+              <>
+                <Field
+                  label="Category"
+                  value={data.category ?? ""}
+                  onChangeText={(category) => patch({ category })}
+                />
+                <Field
+                  multiline
+                  label="Description"
+                  value={data.description ?? ""}
+                  onChangeText={(description) => patch({ description })}
+                />
+                <Field
+                  multiline
+                  label="Checklist · one item per line"
+                  value={notes}
+                  onChangeText={changeNotes}
+                />
+              </>
+            )}
+          </ScrollView>
+          {!!error && (
+            <Text
+              accessibilityRole="alert"
+              style={{ color: colors.danger, textAlign: "center" }}
+            >
+              {error}
+            </Text>
+          )}
+          <View style={[row, { paddingHorizontal: 14, paddingTop: 6 }]}>
+            <AnimatedButton
+              label={fr ? "Annuler" : "Cancel"}
+              variant="ghost"
+              disabled={busy}
+              onPress={onClose}
+              style={{ flex: 1 }}
+            />
+            <AnimatedButton
+              label={editing ? "Save" : fr ? "Ajouter" : "Add task"}
+              onPress={save}
+              loading={busy}
+              style={{ flex: 1 }}
+            />
+          </View>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );
-}
-
-function createStyles(colors: {
-  backgroundAlt: string;
-  border: string;
-  cardSoft: string;
-  primary: string;
-  primaryDark: string;
-  text: string;
-  textMuted: string;
-}) {
-  return StyleSheet.create({
-    overlay: {
-      flex: 1,
-      padding: spacing.md,
-      backgroundColor: "rgba(50, 33, 22, 0.28)",
-    },
-    scrollContent: {
-      flexGrow: 1,
-      justifyContent: "flex-end",
-      paddingTop: spacing.xl,
-    },
-    card: {
-      gap: spacing.md,
-      borderBottomLeftRadius: radius.lg,
-      borderBottomRightRadius: radius.lg,
-    },
-    title: {
-      fontFamily: fonts.heading,
-      fontSize: 22,
-      color: colors.text,
-    },
-    fieldGroup: {
-      gap: spacing.xs,
-    },
-    label: {
-      fontFamily: fonts.bodyStrong,
-      color: colors.textMuted,
-      fontSize: 13,
-    },
-    input: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.md,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      fontFamily: fonts.body,
-      color: colors.text,
-      backgroundColor: colors.cardSoft,
-      fontSize: 16,
-    },
-    row: {
-      flexDirection: "row",
-      gap: spacing.sm,
-    },
-    half: {
-      flex: 1,
-    },
-    priorityRow: {
-      flexDirection: "row",
-      gap: spacing.xs,
-    },
-    priorityPill: {
-      flex: 1,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.full,
-      paddingVertical: spacing.xs,
-      alignItems: "center",
-      backgroundColor: colors.cardSoft,
-    },
-    prioritySelected: {
-      borderColor: colors.primary,
-      backgroundColor: colors.backgroundAlt,
-    },
-    priorityLabel: {
-      fontFamily: fonts.bodyStrong,
-      color: colors.textMuted,
-      fontSize: 12,
-    },
-    priorityLabelSelected: {
-      color: colors.primaryDark,
-    },
-    actions: {
-      flexDirection: "row",
-      gap: spacing.sm,
-    },
-    actionItem: {
-      flex: 1,
-    },
-  });
 }

@@ -10,11 +10,27 @@ interface LogoMarkProps {
 
 export function LogoMark({ size = 78, subtitle }: LogoMarkProps) {
   const { colors } = useAppTheme();
-  const styles = useMemo(() => createStyles(colors.text, colors.textMuted), [colors.text, colors.textMuted]);
+  const styles = useMemo(
+    () => createStyles(colors.text, colors.textMuted),
+    [colors.text, colors.textMuted],
+  );
 
   return (
     <View style={styles.wrapper}>
-      <Image source={require("../../assets/logo.png")} style={{ width: size, height: size }} />
+      <View
+        style={{
+          height: size * 0.68,
+          width: size * 0.68,
+          borderRadius: size,
+          overflow: "hidden",
+          alignItems: "center",
+        }}
+      >
+        <Image
+          source={require("../../assets/logo.png")}
+          style={{ width: size, height: size, flexShrink: 0 }}
+        />
+      </View>
       <Text style={styles.title}>Tasakara</Text>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
     </View>

@@ -24,8 +24,9 @@ import { ScreenContainer } from "../components/ScreenContainer";
 import { UserGender } from "../types";
 
 function AuthCard() {
-  const { signIn, signUp, resetPassword, authLoading } = useAuth();
-  const { colors, gradients } = useAppTheme();
+  const { signIn, signUp, resetPassword, authLoading, openLocalPlanner } =
+    useAuth();
+  const { colors, gradients, reduced } = useAppTheme();
   const styles = useMemo(
     () =>
       createStyles({
@@ -53,6 +54,7 @@ function AuthCard() {
   );
 
   const [mode, setMode] = useState<"login" | "signup">("login");
+  const [visible, toggle] = useState(false);
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -67,17 +69,24 @@ function AuthCard() {
   const enterAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    if (reduced) {
+      enterAnim.setValue(1);
+      return;
+    }
     Animated.spring(enterAnim, {
       toValue: 1,
       friction: 7,
       useNativeDriver: true,
     }).start();
-  }, [enterAnim]);
+  }, [enterAnim, reduced]);
 
   useEffect(() => {
     setError(null);
     setSuccess(null);
     setShowForgotPassword(false);
+    toggle(false);
+    setPassword("");
+    setConfirmPassword("");
   }, [mode]);
 
   const isCompact = width < 520;
@@ -131,7 +140,7 @@ function AuthCard() {
   return (
     <ScreenContainer>
       <View style={styles.hero}>
-        <LogoMark subtitle="Plan beautifully, focus deeply." />
+        <LogoMark subtitle="One small step at a time." />
       </View>
 
       <Animated.View
@@ -139,8 +148,18 @@ function AuthCard() {
           styles.cardWrapper,
           {
             transform: [
-              { scale: enterAnim.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) },
-              { translateY: enterAnim.interpolate({ inputRange: [0, 1], outputRange: [26, 0] }) },
+              {
+                scale: enterAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.94, 1],
+                }),
+              },
+              {
+                translateY: enterAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [26, 0],
+                }),
+              },
             ],
             opacity: enterAnim,
             maxWidth: 560,
@@ -169,7 +188,7 @@ function AuthCard() {
               <Text style={styles.label}>Username</Text>
               <TextInput
                 autoCapitalize="words"
-                placeholder="Your beautiful name"
+                placeholder="Your name"
                 placeholderTextColor={colors.textMuted}
                 style={styles.input}
                 value={username}
@@ -192,10 +211,29 @@ function AuthCard() {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Password</Text>
+            <View
+              style={{ flexDirection: "row", justifyContent: "space-between" }}
+            >
+              <Text style={styles.label}>Password</Text>
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={10}
+                onPress={() => toggle(!visible)}
+              >
+                <Text style={styles.forgotPassword}>
+                  {visible ? "Hide" : "Show"}
+                </Text>
+              </Pressable>
+            </View>
             <TextInput
-              secureTextEntry
-              placeholder={mode === "signup" ? "8+ chars, upper/lower, number" : "Your password"}
+              secureTextEntry={!visible}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder={
+                mode === "signup"
+                  ? "8+ chars, upper/lower, number"
+                  : "Your password"
+              }
               placeholderTextColor={colors.textMuted}
               style={styles.input}
               value={password}
@@ -208,7 +246,9 @@ function AuthCard() {
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>Repeat Password</Text>
                 <TextInput
-                  secureTextEntry
+                  secureTextEntry={!visible}
+                  autoCapitalize="none"
+                  autoCorrect={false}
                   placeholder="Re-enter password"
                   placeholderTextColor={colors.textMuted}
                   style={styles.input}
@@ -222,17 +262,37 @@ function AuthCard() {
                 <View style={styles.genderRow}>
                   <Pressable
                     onPress={() => setGender("female")}
-                    style={[styles.genderOption, gender === "female" ? styles.genderOptionSelected : null]}
+                    style={[
+                      styles.genderOption,
+                      gender === "female" ? styles.genderOptionSelected : null,
+                    ]}
                   >
-                    <Text style={[styles.genderOptionLabel, gender === "female" ? styles.genderOptionLabelSelected : null]}>
+                    <Text
+                      style={[
+                        styles.genderOptionLabel,
+                        gender === "female"
+                          ? styles.genderOptionLabelSelected
+                          : null,
+                      ]}
+                    >
                       Female
                     </Text>
                   </Pressable>
                   <Pressable
                     onPress={() => setGender("male")}
-                    style={[styles.genderOption, gender === "male" ? styles.genderOptionSelected : null]}
+                    style={[
+                      styles.genderOption,
+                      gender === "male" ? styles.genderOptionSelected : null,
+                    ]}
                   >
-                    <Text style={[styles.genderOptionLabel, gender === "male" ? styles.genderOptionLabelSelected : null]}>
+                    <Text
+                      style={[
+                        styles.genderOptionLabel,
+                        gender === "male"
+                          ? styles.genderOptionLabelSelected
+                          : null,
+                      ]}
+                    >
                       Male
                     </Text>
                   </Pressable>
@@ -283,11 +343,28 @@ function AuthCard() {
             onPress={onSubmit}
             loading={authLoading}
           />
+          {mode === "login" && !showForgotPassword && (
+            <>
+              <AnimatedButton
+                label="Use on this device"
+                variant="ghost"
+                disabled={authLoading}
+                onPress={() =>
+                  openLocalPlanner().catch((e) => setError(e.message))
+                }
+              />
+              <Text style={[styles.label, { textAlign: "center" }]}>
+                Device-only plans stay here until you erase them or sign out.
+              </Text>
+            </>
+          )}
         </LinearGradient>
       </Animated.View>
 
       {!isCompact ? (
-        <Text style={styles.footer}>Realtime tasks, reminders, and pomodoro sessions across web + Android.</Text>
+        <Text style={styles.footer}>
+          Realtime tasks, reminders, and pomodoro sessions across web + Android.
+        </Text>
       ) : null}
     </ScreenContainer>
   );
@@ -311,8 +388,8 @@ function createStyles(colors: {
   return StyleSheet.create({
     hero: {
       alignItems: "center",
-      marginTop: spacing.lg,
-      marginBottom: spacing.md,
+      marginTop: spacing.xs,
+      marginBottom: 0,
     },
     cardWrapper: {
       width: "100%",
@@ -322,8 +399,8 @@ function createStyles(colors: {
       borderRadius: radius.lg,
       borderWidth: 1,
       borderColor: colors.border,
-      padding: spacing.lg,
-      gap: spacing.md,
+      padding: spacing.md,
+      gap: spacing.sm,
     },
     modeSwitch: {
       flexDirection: "row",

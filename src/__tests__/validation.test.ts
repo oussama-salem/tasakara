@@ -55,8 +55,12 @@ describe("validation schemas", () => {
   });
 
   it("validates forgot password email", () => {
-    expect(forgotPasswordSchema.safeParse({ email: "hello@example.com" }).success).toBe(true);
-    expect(forgotPasswordSchema.safeParse({ email: "bad-email" }).success).toBe(false);
+    expect(
+      forgotPasswordSchema.safeParse({ email: "hello@example.com" }).success,
+    ).toBe(true);
+    expect(forgotPasswordSchema.safeParse({ email: "bad-email" }).success).toBe(
+      false,
+    );
   });
 
   it("validates task payload shape", () => {

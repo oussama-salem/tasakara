@@ -12,7 +12,10 @@ export function pickDifferentRandomIndex(
 
   const candidate = Math.floor(random() * total);
   const hasPrevious =
-    previousIndex !== null && Number.isInteger(previousIndex) && previousIndex >= 0 && previousIndex < total;
+    previousIndex !== null &&
+    Number.isInteger(previousIndex) &&
+    previousIndex >= 0 &&
+    previousIndex < total;
 
   if (!hasPrevious || candidate !== previousIndex) {
     return candidate;
@@ -21,7 +24,10 @@ export function pickDifferentRandomIndex(
   return (candidate + 1) % total;
 }
 
-export function resolveTaskReminderTimestamp(dueAt: number | null, now = Date.now()): number | null {
+export function resolveTaskReminderTimestamp(
+  dueAt: number | null,
+  now = Date.now(),
+): number | null {
   if (dueAt === null || dueAt <= now + MIN_TRIGGER_OFFSET_MS) {
     return null;
   }

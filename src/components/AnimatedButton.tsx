@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useAppTheme } from "../context/ThemeContext";
-import { fonts, radius, spacing } from "../theme";
+import { fonts, radius, spacing, sizes } from "../theme";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -64,11 +64,13 @@ export function AnimatedButton({
   loading,
   style,
 }: PropsWithChildren<AnimatedButtonProps>) {
-  const { colors } = useAppTheme();
+  const { colors, dark, haptics, reduced } = useAppTheme();
   const scale = useRef(new Animated.Value(1)).current;
   const stylesForVariant = getVariantStyle(variant, colors);
+  if (dark && variant !== "ghost") stylesForVariant.textColor = "#191620";
 
   const animate = (to: number) => {
+    if (reduced) return;
     Animated.spring(scale, {
       toValue: to,
       friction: 6,
@@ -78,13 +80,18 @@ export function AnimatedButton({
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
       onPressIn={() => animate(0.97)}
       onPressOut={() => animate(1)}
       onPress={async () => {
         if (disabled || loading) {
           return;
         }
-        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        if (haptics)
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+            () => {},
+          );
         onPress();
       }}
       disabled={disabled || loading}
@@ -93,14 +100,21 @@ export function AnimatedButton({
       <Animated.View
         style={[
           buttonStyles.button,
-          { transform: [{ scale }], backgroundColor: stylesForVariant.backgroundColor },
+          {
+            transform: [{ scale }],
+            backgroundColor: stylesForVariant.backgroundColor,
+          },
           disabled ? buttonStyles.disabled : null,
         ]}
       >
         {loading ? (
           <ActivityIndicator color={stylesForVariant.textColor} />
         ) : (
-          <Text style={[buttonStyles.label, { color: stylesForVariant.textColor }]}>{label}</Text>
+          <Text
+            style={[buttonStyles.label, { color: stylesForVariant.textColor }]}
+          >
+            {label}
+          </Text>
         )}
       </Animated.View>
     </Pressable>
@@ -109,17 +123,19 @@ export function AnimatedButton({
 
 const buttonStyles = StyleSheet.create({
   button: {
-    minHeight: 48,
+    minHeight: sizes.button,
     borderRadius: radius.full,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
     alignItems: "center",
     justifyContent: "center",
   },
   label: {
     fontFamily: fonts.bodyStrong,
-    fontSize: 16,
+    fontSize: sizes.body,
+    textAlign: "center",
   },
   disabled: {
-    opacity: 0.6,
+    opacity: sizes.disabledOpacity,
   },
 });

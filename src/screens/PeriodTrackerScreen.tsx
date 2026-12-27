@@ -1,14 +1,15 @@
+import { CycleOverview } from "../components/CycleOverview";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
-  Animated,
+  Platform,
   Pressable,
-  StyleSheet,
+  ScrollView,
   Text,
-  TextInput,
   View,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
+import { Ionicons } from "@expo/vector-icons";
 import {
   addDays,
   addMonths,
@@ -16,640 +17,629 @@ import {
   endOfWeek,
   format,
   isSameMonth,
+  parseISO,
   startOfMonth,
   startOfWeek,
 } from "date-fns";
-import { useAuth } from "../context/AuthContext";
 import { useAppTheme } from "../context/ThemeContext";
 import { usePeriodTracker } from "../hooks/usePeriodTracker";
-import { fonts, radius, spacing } from "../theme";
+import { useUserSettings } from "../hooks/useUserSettings";
+import { useNow } from "../hooks/useNow";
+import { fonts } from "../theme";
+import {
+  cycleCalendar,
+  cycleReminders,
+  endOnSelectedDay,
+} from "../services/periodService";
+import { requestNotificationPermissions } from "../services/notificationService";
 import { AnimatedButton } from "../components/AnimatedButton";
 import { GlassCard } from "../components/GlassCard";
 import { ScreenContainer } from "../components/ScreenContainer";
+import { Label, Field, Choices, row, Toggle } from "../components/Controls";
+import { PeriodStartRecord } from "../types";
+import { TIME_PATTERN } from "../utils/date";
 
-const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-function dateKey(date: Date) {
-  return format(date, "yyyy-MM-dd");
-}
-
-function isInFertilityWindow(date: string, start: string | null, end: string | null) {
-  if (!start || !end) {
-    return false;
-  }
-  return date >= start && date <= end;
-}
-
+const dateKey = (d: Date) => format(d, "yyyy-MM-dd");
+const short = (s: string) => format(parseISO(s), "d MMM yyyy");
+const early = ["Off", "1 day", "2 days", "3 days", "7 days"] as const;
+const leads = [0, 1, 2, 3, 7];
 export function PeriodTrackerScreen() {
-  const { user } = useAuth();
-  const { colors, gradients } = useAppTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  const { periodData, saveStartDate, updatePreferences, deleteStartDate, resetAllData } = usePeriodTracker(
-    user?.uid,
+  const { colors, dark, reduced, fr } = useAppTheme();
+  const {
+    periodData,
+    saveStartDate,
+    updatePreferences,
+    deleteStartDate,
+    resetAllData,
+  } = usePeriodTracker();
+  const { cycleLength, periodDuration, startDates, prediction } = periodData;
+  const { settings, device, update, deviceUpdate } = useUserSettings();
+  const scroll = useRef<ScrollView>(null);
+  const now = useNow(60000);
+  const today = dateKey(new Date(now));
+  const [month, view] = useState(() => startOfMonth(new Date()));
+  const [selected, select] = useState(today);
+  const [editing, edit] = useState<PeriodStartRecord | null>(null);
+  const [cycle, setCycle] = useState(String(cycleLength));
+  const [duration, setDuration] = useState(
+    periodDuration ? String(periodDuration) : "",
   );
-
-  const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(new Date()));
-  const [selectedDate, setSelectedDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
-  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
-  const [cycleLengthInput, setCycleLengthInput] = useState(String(periodData.cycleLength));
-  const [periodDurationInput, setPeriodDurationInput] = useState(
-    periodData.periodDuration ? String(periodData.periodDuration) : "",
+  const [message, show] = useState("");
+  const [busy, lock] = useState(false);
+  const [time, setTime] = useState(device.reminderTime);
+  const endDate = endOnSelectedDay(startDates, selected, today);
+  const current = startDates.find((r) => r.date === selected);
+  const { days, intervals } = useMemo(
+    () => cycleCalendar(startDates),
+    [startDates],
   );
-  const [status, setStatus] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-
+  const starts = useMemo(
+    () => new Set(startDates.map((r) => r.date)),
+    [startDates],
+  );
+  const dates = useMemo(() => {
+    const first = startOfWeek(month, { weekStartsOn: 1 }),
+      last = endOfWeek(endOfMonth(month), { weekStartsOn: 1 });
+    const result: Date[] = [];
+    for (let d = first; d <= last; d = addDays(d, 1)) result.push(d);
+    return result;
+  }, [month]);
+  useEffect(() => setCycle(String(cycleLength)), [cycleLength]);
   useEffect(() => {
-    Animated.timing(fadeAnim, {
-      toValue: 1,
-      duration: 380,
-      useNativeDriver: true,
-    }).start();
-  }, [fadeAnim]);
-
-  useEffect(() => {
-    setCycleLengthInput(String(periodData.cycleLength));
-    setPeriodDurationInput(periodData.periodDuration ? String(periodData.periodDuration) : "");
-  }, [periodData.cycleLength, periodData.periodDuration]);
-
-  useEffect(() => {
-    if (periodData.startDates.length === 0) {
-      setSelectedEntryId(null);
-      return;
-    }
-
-    if (selectedEntryId && periodData.startDates.some((record) => record.id === selectedEntryId)) {
-      return;
-    }
-
-    const selectedByDate = periodData.startDates.find((record) => record.date === selectedDate);
-    setSelectedEntryId(selectedByDate?.id ?? periodData.startDates[0]?.id ?? null);
-  }, [periodData.startDates, selectedDate, selectedEntryId]);
-
-  const startDateSet = useMemo(
-    () => new Set(periodData.startDates.map((record) => record.date)),
-    [periodData.startDates],
-  );
-
-  const selectedEntry = useMemo(
-    () => periodData.startDates.find((record) => record.id === selectedEntryId) ?? null,
-    [periodData.startDates, selectedEntryId],
-  );
-
-  const calendarDays = useMemo(() => {
-    const monthStart = startOfMonth(visibleMonth);
-    const monthEnd = endOfMonth(visibleMonth);
-    const gridStart = startOfWeek(monthStart, { weekStartsOn: 1 });
-    const gridEnd = endOfWeek(monthEnd, { weekStartsOn: 1 });
-
-    const days: Date[] = [];
-    let current = gridStart;
-
-    while (current <= gridEnd) {
-      days.push(current);
-      current = addDays(current, 1);
-    }
-
-    return days;
-  }, [visibleMonth]);
-
-  const parseCycleLength = () => {
-    const parsed = Number.parseInt(cycleLengthInput, 10);
-    if (!Number.isFinite(parsed)) {
-      return periodData.cycleLength;
-    }
-    return Math.max(18, Math.min(parsed, 45));
-  };
-
-  const parseDuration = () => {
-    const trimmed = periodDurationInput.trim();
-    if (!trimmed) {
-      return null;
-    }
-    const parsed = Number.parseInt(trimmed, 10);
-    if (!Number.isFinite(parsed)) {
-      return periodData.periodDuration;
-    }
-    return Math.max(1, Math.min(parsed, 10));
-  };
-
-  const savePeriodDate = async () => {
-    setSaving(true);
-    setStatus(null);
+    if (!editing)
+      setDuration(String(current?.durationDays ?? periodDuration ?? ""));
+  }, [editing, current?.durationDays, periodDuration, selected]);
+  function pick(date: string) {
+    select(date);
+    view(startOfMonth(parseISO(date)));
+    show("");
+  }
+  function top() {
+    scroll.current?.scrollTo({ y: 0, animated: !reduced });
+  }
+  function begin(record: PeriodStartRecord) {
+    pick(record.date);
+    edit(record);
+    setDuration(String(record.durationDays ?? ""));
+    top();
+  }
+  async function run(fn: () => Promise<void>, feedback = "") {
+    if (busy) return;
+    lock(true);
+    show("");
     try {
-      const cycleLength = parseCycleLength();
-      const durationDays = parseDuration();
-      await saveStartDate({
-        date: selectedDate,
-        durationDays,
-        cycleLength,
-      });
-      setCycleLengthInput(String(cycleLength));
-      setPeriodDurationInput(durationDays ? String(durationDays) : "");
-      setStatus("Period start saved and predictions updated.");
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not save period date.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const savePreferences = async () => {
-    setSaving(true);
-    setStatus(null);
-    try {
-      const cycleLength = parseCycleLength();
-      const periodDuration = parseDuration();
-      await updatePreferences({ cycleLength, periodDuration });
-      setCycleLengthInput(String(cycleLength));
-      setPeriodDurationInput(periodDuration ? String(periodDuration) : "");
-      setStatus("Cycle preferences updated.");
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not update preferences.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const deleteEntry = async () => {
-    if (!selectedEntry) {
-      setStatus("Select a period entry from history before deleting.");
-      return;
-    }
-
-    setSaving(true);
-    setStatus(null);
-
-    try {
-      await deleteStartDate(selectedEntry.id);
-      setStatus("Period entry deleted.");
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not delete period entry.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const resetTracker = async () => {
-    setSaving(true);
-    setStatus(null);
-    try {
-      await resetAllData();
-      setSelectedDate(format(new Date(), "yyyy-MM-dd"));
-      setSelectedEntryId(null);
-      setStatus("All period data reset.");
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not reset period data.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const confirmReset = () => {
-    if (typeof Alert?.alert === "function") {
+      await fn();
+      show(feedback);
+    } catch (e) {
       Alert.alert(
-        "Reset all period data?",
-        "This deletes all logged period starts and prediction history. This cannot be undone.",
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Reset all data",
-            style: "destructive",
-            onPress: () => {
-              resetTracker();
-            },
-          },
-        ],
+        "Cycle tracker",
+        e instanceof Error ? e.message : "Unable to save. Please try again.",
       );
+    } finally {
+      lock(false);
+    }
+  }
+  const input = () => ({
+    cycleLength: Number(cycle),
+    durationDays: duration.trim() ? Number(duration) : null,
+  });
+  function save() {
+    void run(
+      async () => {
+        await saveStartDate({
+          ...input(),
+          date: selected,
+          editId: editing?.id,
+        });
+        edit(null);
+      },
+      "Saved · " + short(selected),
+    );
+  }
+  function confirm(record?: PeriodStartRecord) {
+    const title = record
+      ? "Delete " + short(record.date) + "?"
+      : "Erase all cycle history?";
+    const action = () =>
+      void run(
+        async () => {
+          if (record) await deleteStartDate(record.id);
+          else {
+            await resetAllData();
+            pick(today);
+          }
+          edit(null);
+          top();
+        },
+        record ? "Entry removed." : "Cycle data cleared.",
+      );
+    if (Platform.OS === "web") {
+      if (window.confirm(title)) action();
       return;
     }
-
-    resetTracker();
-  };
-
+    Alert.alert(title, "This cannot be undone.", [
+      { text: "Cancel" },
+      { text: "Delete", style: "destructive", onPress: action },
+    ]);
+  }
+  const periodColor = dark ? "#783651" : "#FFD0E0";
+  const fertileColor = dark ? "#164B47" : "#D6F3E9";
+  const ring = dark ? "#D1A4FF" : "#7948AD";
+  const enabled = settings.remindersEnabled && device.privateReminders;
+  const pending = enabled ? cycleReminders(periodData, device, now) : [];
+  function changeTime(value: string) {
+    if (!TIME_PATTERN.test(value)) {
+      Alert.alert("Use 24-hour time", "Enter a time like 09:00.");
+      return;
+    }
+    setTime(value);
+    void run(() => deviceUpdate({ reminderTime: value }));
+  }
+  function pickTime() {
+    const value = new Date();
+    const [h, m] = device.reminderTime.split(":").map(Number);
+    value.setHours(h, m);
+    DateTimePickerAndroid.open({
+      mode: "time",
+      value,
+      is24Hour: true,
+      onChange: (e, d) => {
+        if (e.type === "set" && d) changeTime(format(d, "HH:mm"));
+      },
+    });
+  }
   return (
-    <ScreenContainer>
-      <LinearGradient colors={gradients.period} style={styles.hero}>
-        <Text style={styles.title}>Period Tracker</Text>
-        <Text style={styles.subtitle}>Track your cycle, ovulation, and fertility window with soft reminders.</Text>
-      </LinearGradient>
-
-      <Animated.View style={{ opacity: fadeAnim }}>
-        <GlassCard style={styles.calendarCard}>
-          <View style={styles.calendarHeader}>
-            <AnimatedButton
-              label="Prev"
-              variant="ghost"
-              onPress={() => setVisibleMonth((current) => addMonths(current, -1))}
-              style={styles.monthSwitchButton}
+    <ScreenContainer scrollRef={scroll}>
+      <View style={[row, { justifyContent: "space-between" }]}>
+        <Label big>{fr ? "Mon cycle" : "My cycle"}</Label>
+        <AnimatedButton
+          label={fr ? "Aujourd’hui" : "Today"}
+          variant="ghost"
+          onPress={() => pick(today)}
+        />
+      </View>
+      <CycleOverview
+        data={periodData}
+        today={today}
+        jump={(date) => {
+          pick(date);
+          edit(null);
+          top();
+        }}
+      />
+      <GlassCard>
+        <View
+          style={[row, { justifyContent: "space-between", flexWrap: "nowrap" }]}
+        >
+          <Pressable
+            accessibilityLabel="Previous month"
+            hitSlop={10}
+            onPress={() => view((m) => addMonths(m, -1))}
+          >
+            <Ionicons
+              name="chevron-back-circle-outline"
+              size={30}
+              color={colors.primaryDark}
             />
-            <Text style={styles.monthLabel}>{format(visibleMonth, "MMMM yyyy")}</Text>
-            <AnimatedButton
-              label="Next"
-              variant="ghost"
-              onPress={() => setVisibleMonth((current) => addMonths(current, 1))}
-              style={styles.monthSwitchButton}
+          </Pressable>
+          <Label title>{format(month, "MMMM yyyy")}</Label>
+          <Pressable
+            accessibilityLabel="Next month"
+            hitSlop={10}
+            onPress={() => view((m) => addMonths(m, 1))}
+          >
+            <Ionicons
+              name="chevron-forward-circle-outline"
+              size={30}
+              color={colors.primaryDark}
             />
-          </View>
-
-          <View style={styles.weekHeaderRow}>
-            {weekDays.map((day) => (
-              <Text key={day} style={styles.weekHeaderLabel}>
-                {day}
-              </Text>
-            ))}
-          </View>
-
-          <View style={styles.calendarGrid}>
-            {calendarDays.map((day) => {
-              const key = dateKey(day);
-              const isSelected = key === selectedDate;
-              const isCurrentMonth = isSameMonth(day, visibleMonth);
-              const isPeriodStart = startDateSet.has(key);
-              const isOvulation = periodData.prediction?.ovulationDate === key;
-              const inFertilityRange = isInFertilityWindow(
-                key,
-                periodData.prediction?.fertilityWindowStart ?? null,
-                periodData.prediction?.fertilityWindowEnd ?? null,
-              );
-
-              return (
-                <Pressable
-                  key={key}
-                  onPress={() => {
-                    setSelectedDate(key);
-                    setStatus(null);
-                    const selectedRecord = periodData.startDates.find((record) => record.date === key);
-                    setSelectedEntryId(selectedRecord?.id ?? null);
+          </Pressable>
+        </View>
+        <View style={{ flexDirection: "row" }}>
+          {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => (
+            <Text
+              key={d}
+              style={{
+                width: "14.28%",
+                textAlign: "center",
+                color: colors.textMuted,
+                fontFamily: fonts.bodyStrong,
+              }}
+            >
+              {d}
+            </Text>
+          ))}
+        </View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+          {dates.map((d) => {
+            const date = dateKey(d),
+              period = days.has(date),
+              start = starts.has(date);
+            const fertile =
+              prediction &&
+              date >= prediction.fertilityWindowStart &&
+              date <= prediction.fertilityWindowEnd;
+            const ovulation = date === prediction?.ovulationDate,
+              active = date === selected;
+            return (
+              <Pressable
+                key={date}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  date + (start ? " start" : period ? " period" : "")
+                }
+                accessibilityState={{ selected: active }}
+                onPress={() => pick(date)}
+                style={{ width: "14.28%", padding: 2 }}
+              >
+                <View
+                  style={{
+                    minHeight: 37,
+                    justifyContent: "center",
+                    alignItems: "center",
+                    borderRadius: 15,
+                    backgroundColor: period
+                      ? periodColor
+                      : fertile
+                        ? fertileColor
+                        : colors.card,
+                    borderWidth: active || ovulation ? 2 : 1,
+                    borderColor: active
+                      ? colors.primary
+                      : ovulation
+                        ? ring
+                        : date === today
+                          ? colors.textMuted
+                          : "transparent",
                   }}
-                  style={[
-                    styles.dayCell,
-                    !isCurrentMonth ? styles.dayCellMuted : null,
-                    inFertilityRange ? styles.dayCellFertility : null,
-                    isPeriodStart ? styles.dayCellPeriod : null,
-                    isOvulation ? styles.dayCellOvulation : null,
-                    isSelected ? styles.dayCellSelected : null,
-                  ]}
                 >
                   <Text
-                    style={[
-                      styles.dayLabel,
-                      !isCurrentMonth ? styles.dayLabelMuted : null,
-                      isSelected ? styles.dayLabelSelected : null,
-                    ]}
+                    maxFontSizeMultiplier={1.45}
+                    style={{
+                      fontFamily: fonts.bodyStrong,
+                      fontSize: 15,
+                      color: isSameMonth(d, month)
+                        ? colors.text
+                        : colors.textMuted,
+                    }}
                   >
-                    {format(day, "d")}
+                    {format(d, "d")}
                   </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <Text style={styles.calendarHint}>
-            Tap a date to log a period start. Highlight colors show recorded starts, ovulation, and fertility window.
-          </Text>
-        </GlassCard>
-      </Animated.View>
-
-      <GlassCard>
-        <Text style={styles.sectionTitle}>Cycle Preferences</Text>
-        <View style={styles.inputRow}>
-          <View style={styles.field}>
-            <Text style={styles.inputLabel}>Cycle Length (days)</Text>
-            <TextInput
-              value={cycleLengthInput}
-              onChangeText={setCycleLengthInput}
-              keyboardType="numeric"
-              placeholder="28"
-              placeholderTextColor={colors.textMuted}
-              style={styles.input}
-            />
-          </View>
-          <View style={styles.field}>
-            <Text style={styles.inputLabel}>Period Duration (optional)</Text>
-            <TextInput
-              value={periodDurationInput}
-              onChangeText={setPeriodDurationInput}
-              keyboardType="numeric"
-              placeholder="5"
-              placeholderTextColor={colors.textMuted}
-              style={styles.input}
-            />
-          </View>
+                  {(start || date === prediction?.nextPeriodDate) && (
+                    <View
+                      style={{
+                        position: "absolute",
+                        bottom: 2,
+                        borderRadius: 3,
+                        width: start ? 6 : 14,
+                        height: 4,
+                        backgroundColor: colors.primary,
+                      }}
+                    />
+                  )}
+                </View>
+              </Pressable>
+            );
+          })}
         </View>
-
-        <View style={styles.actionRow}>
-          <AnimatedButton
-            label="Save Preferences"
-            variant="secondary"
-            onPress={savePreferences}
-            loading={saving}
-            style={styles.actionButton}
-          />
-          <AnimatedButton
-            label="Log Selected Start Date"
-            onPress={savePeriodDate}
-            loading={saving}
-            style={styles.actionButton}
-          />
-        </View>
-      </GlassCard>
-
-      <GlassCard>
-        <Text style={styles.sectionTitle}>Predictions</Text>
-        <View style={styles.predictionRow}>
-          <Text style={styles.predictionLabel}>Next Period</Text>
-          <Text style={styles.predictionValue}>{periodData.prediction?.nextPeriodDate ?? "-"}</Text>
-        </View>
-        <View style={styles.predictionRow}>
-          <Text style={styles.predictionLabel}>Ovulation</Text>
-          <Text style={styles.predictionValue}>{periodData.prediction?.ovulationDate ?? "-"}</Text>
-        </View>
-        <View style={styles.predictionRow}>
-          <Text style={styles.predictionLabel}>Fertility Window</Text>
-          <Text style={styles.predictionValue}>
-            {periodData.prediction
-              ? `${periodData.prediction.fertilityWindowStart} to ${periodData.prediction.fertilityWindowEnd}`
-              : "-"}
-          </Text>
-        </View>
-      </GlassCard>
-
-      <GlassCard>
-        <Text style={styles.sectionTitle}>Recent Period Starts</Text>
-        {periodData.startDates.slice(0, 6).map((record) => (
-          <Pressable
-            key={record.id}
-            onPress={() => {
-              setSelectedEntryId(record.id);
-              setSelectedDate(record.date);
-              setVisibleMonth(startOfMonth(new Date(record.timestamp)));
-              setStatus(null);
-            }}
-            style={[styles.historyRow, selectedEntryId === record.id ? styles.historyRowSelected : null]}
-          >
-            <View style={styles.historyDateBlock}>
-              <Text style={styles.historyDate}>{record.date}</Text>
-              <Text style={styles.historyMeta}>
-                {record.durationDays ? `${record.durationDays} days` : "Duration not set"}
-              </Text>
+        <View style={row}>
+          {[
+            ["Period", periodColor],
+            ["Fertile window", fertileColor],
+            ["Ovulation", ring],
+          ].map(([label, color]) => (
+            <View key={label} style={[row, { gap: 4 }]}>
+              <View
+                style={{
+                  width: 11,
+                  height: 11,
+                  borderRadius: 6,
+                  backgroundColor: color,
+                }}
+              />
+              <Label muted>{label}</Label>
             </View>
-            {selectedEntryId === record.id ? <Text style={styles.historySelected}>Selected</Text> : null}
-          </Pressable>
-        ))}
-        {periodData.startDates.length === 0 ? (
-          <Text style={styles.emptyHistory}>No logged period starts yet.</Text>
-        ) : null}
-      </GlassCard>
-
-      <GlassCard>
-        <Text style={styles.sectionTitle}>Data Controls</Text>
-        <Text style={styles.controlHint}>
-          {selectedEntry ? `Selected entry: ${selectedEntry.date}` : "Select an entry from history to delete it."}
-        </Text>
-        <View style={styles.actionRow}>
-          <AnimatedButton
-            label="Delete entry"
-            variant="danger"
-            onPress={deleteEntry}
-            loading={saving}
-            disabled={!selectedEntry}
-            style={styles.actionButton}
-          />
-          <AnimatedButton
-            label="Reset all data"
-            variant="ghost"
-            onPress={confirmReset}
-            loading={saving}
-            style={[styles.actionButton, styles.resetButton]}
-          />
+          ))}
         </View>
+        <Label muted>Dot · recorded start Line · estimated next start</Label>
       </GlassCard>
-
-      {status ? <Text style={styles.status}>{status}</Text> : null}
+      <GlassCard>
+        <Label title>
+          {editing
+            ? "Move or edit " + short(editing.date)
+            : current
+              ? "Recorded start"
+              : "Selected day"}
+        </Label>
+        <Label>{short(selected)}</Label>
+        {editing && (
+          <Label muted>
+            Tap a different start date on the calendar to move this record.
+          </Label>
+        )}
+        <View style={row}>
+          <View style={{ flex: 1 }}>
+            <Field
+              label="Cycle days"
+              value={cycle}
+              onChangeText={setCycle}
+              keyboardType="number-pad"
+              maxLength={2}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Field
+              label="Period days"
+              placeholder="Optional"
+              value={duration}
+              onChangeText={setDuration}
+              keyboardType="number-pad"
+              maxLength={2}
+            />
+          </View>
+        </View>
+        {!current && !editing && endDate && (
+          <AnimatedButton
+            variant="secondary"
+            label={"Set as last day · " + endDate.durationDays + " days"}
+            onPress={() =>
+              Alert.alert(
+                "Update period duration?",
+                "Record " +
+                  endDate.durationDays +
+                  " days from " +
+                  short(endDate.date) +
+                  " through " +
+                  short(selected) +
+                  "?",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Save duration",
+                    onPress: () =>
+                      void run(async () => {
+                        await saveStartDate(endDate);
+                        pick(endDate.date);
+                      }, "Duration saved."),
+                  },
+                ],
+              )
+            }
+          />
+        )}
+        {current && !editing ? (
+          <View style={row}>
+            <AnimatedButton
+              label="Edit entry"
+              style={{ flexGrow: 1 }}
+              onPress={() => begin(current)}
+            />
+            <AnimatedButton
+              label="Delete"
+              variant="ghost"
+              onPress={() => confirm(current)}
+            />
+          </View>
+        ) : (
+          <AnimatedButton
+            label={editing ? "Save entry" : "Log start"}
+            loading={busy}
+            disabled={selected > today}
+            onPress={save}
+          />
+        )}
+        {selected > today && (
+          <Label muted>Only past or current starts can be recorded.</Label>
+        )}
+        {editing ? (
+          <AnimatedButton
+            label="Cancel edit"
+            variant="ghost"
+            onPress={() => {
+              pick(editing.date);
+              edit(null);
+            }}
+          />
+        ) : (
+          <AnimatedButton
+            label="Save cycle settings"
+            variant="ghost"
+            onPress={() =>
+              void run(
+                () =>
+                  updatePreferences({
+                    cycleLength: Number(cycle),
+                    periodDuration: input().durationDays,
+                  }),
+                "Settings saved.",
+              )
+            }
+          />
+        )}
+        {!!message && <Label muted>{message}</Label>}
+      </GlassCard>
+      <GlassCard>
+        <Label title>Estimates</Label>
+        {prediction ? (
+          <>
+            <Label>Next period · {short(prediction.nextPeriodDate)}</Label>
+            <Label muted>Ovulation · {short(prediction.ovulationDate)}</Label>
+            <Label muted>
+              Fertile window · {short(prediction.fertilityWindowStart)} –{" "}
+              {short(prediction.fertilityWindowEnd)}
+            </Label>
+            {prediction.nextPeriodDate < today && (
+              <Label muted>
+                This estimate has passed. Log the next actual start to update
+                it.
+              </Label>
+            )}
+          </>
+        ) : (
+          <Label muted>
+            Select a day and log your first start to see estimates.
+          </Label>
+        )}
+        <Label muted>
+          {intervals.length
+            ? "Recorded cycles range from " +
+              Math.min(...intervals) +
+              " to " +
+              Math.max(...intervals) +
+              " days. "
+            : "Limited history. "}
+          Estimates use your {cycleLength}-day setting and may be unreliable
+          with irregular cycles. Do not use for contraception or diagnosis.
+        </Label>
+      </GlassCard>
+      <GlassCard>
+        <Label title>Cycle reminders</Label>
+        <Toggle
+          label="Private reminders"
+          value={enabled}
+          onChange={(v) =>
+            void run(async () => {
+              if (v && !(await requestNotificationPermissions()))
+                throw Error("Allow notifications in Android settings first.");
+              if (v && !settings.remindersEnabled)
+                await update({ remindersEnabled: true });
+              await deviceUpdate({ privateReminders: v });
+            })
+          }
+        />
+        <Label muted>
+          Alerts say “You have a private reminder.” They never show cycle
+          details. Turning this on also enables app notifications.
+        </Label>
+        {enabled && (
+          <>
+            <Label muted>Before your next estimated start</Label>
+            <Choices
+              values={early}
+              value={early[leads.indexOf(device.earlyDays)]}
+              onChange={(v) =>
+                void run(() =>
+                  deviceUpdate({ earlyDays: leads[early.indexOf(v)] }),
+                )
+              }
+            />
+            <Toggle
+              label="Estimated start day"
+              value={device.estimatedDay}
+              onChange={(estimatedDay) =>
+                void run(() => deviceUpdate({ estimatedDay }))
+              }
+            />
+            <Toggle
+              label="Estimated ovulation day"
+              value={device.ovulationReminder}
+              onChange={(ovulationReminder) =>
+                void run(() => deviceUpdate({ ovulationReminder }))
+              }
+            />
+            {Platform.OS === "android" ? (
+              <AnimatedButton
+                label={"Reminder time · " + device.reminderTime}
+                variant="secondary"
+                onPress={pickTime}
+              />
+            ) : (
+              <>
+                <Field label="Time" value={time} onChangeText={setTime} />
+                <AnimatedButton
+                  label="Update time"
+                  onPress={() => changeTime(time)}
+                />
+              </>
+            )}
+            <Label muted>
+              {pending.length
+                ? "Next planned alert · " + format(pending[0], "d MMM, HH:mm")
+                : "No upcoming alerts. Check the selected days and your last record."}
+            </Label>
+          </>
+        )}
+      </GlassCard>
+      <GlassCard>
+        <Label title>Cycle history</Label>
+        {!!intervals.length && (
+          <>
+            <Label muted>Days between starts · most recent first</Label>
+            {intervals.slice(0, 6).map((n, i) => (
+              <View
+                key={startDates[i].id}
+                style={[row, { flexWrap: "nowrap" }]}
+              >
+                <Label muted>
+                  {format(parseISO(startDates[i].date), "d MMM")}
+                </Label>
+                <View
+                  style={{
+                    flex: 1,
+                    height: 10,
+                    backgroundColor: colors.backgroundAlt,
+                    borderRadius: 8,
+                  }}
+                >
+                  <View
+                    style={{
+                      height: 10,
+                      borderRadius: 8,
+                      backgroundColor: colors.secondary,
+                      width: ((100 * n) /
+                        Math.max(45, ...intervals.slice(0, 6)) +
+                        "%") as `${number}%`,
+                    }}
+                  />
+                </View>
+                <Label>{n} days</Label>
+              </View>
+            ))}
+          </>
+        )}
+        {!startDates.length && <Label muted>No starts recorded yet.</Label>}
+        {startDates.map((r) => (
+          <View
+            key={r.id}
+            style={[
+              row,
+              {
+                borderTopWidth: 1,
+                borderColor: colors.border,
+                paddingVertical: 8,
+              },
+            ]}
+          >
+            <View style={{ flexGrow: 1 }}>
+              <Label>{short(r.date)}</Label>
+              <Label muted>
+                {r.durationDays
+                  ? r.durationDays + " days"
+                  : "Duration not recorded"}
+              </Label>
+            </View>
+            <AnimatedButton
+              variant="ghost"
+              label="Edit"
+              onPress={() => begin(r)}
+            />
+            <Pressable
+              accessibilityLabel={"Remove " + r.date}
+              onPress={() => confirm(r)}
+              style={{ padding: 10 }}
+            >
+              <Ionicons name="trash-outline" size={22} color={colors.danger} />
+            </Pressable>
+          </View>
+        ))}
+        {!!startDates.length && (
+          <AnimatedButton
+            label="Reset cycle history"
+            variant="danger"
+            onPress={() => confirm()}
+          />
+        )}
+      </GlassCard>
     </ScreenContainer>
   );
-}
-
-function createStyles(colors: {
-  backgroundAlt: string;
-  border: string;
-  cardSoft: string;
-  primary: string;
-  primaryDark: string;
-  secondary: string;
-  text: string;
-  textMuted: string;
-  danger: string;
-}) {
-  return StyleSheet.create({
-    hero: {
-      borderRadius: radius.lg,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: spacing.lg,
-      gap: spacing.xs,
-    },
-    title: {
-      fontFamily: fonts.heading,
-      fontSize: 28,
-      color: colors.text,
-    },
-    subtitle: {
-      fontFamily: fonts.body,
-      color: colors.textMuted,
-      lineHeight: 20,
-    },
-    calendarCard: {
-      gap: spacing.sm,
-    },
-    calendarHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: spacing.sm,
-    },
-    monthSwitchButton: {
-      minWidth: 92,
-    },
-    monthLabel: {
-      fontFamily: fonts.heading,
-      color: colors.text,
-      fontSize: 20,
-      textAlign: "center",
-      flex: 1,
-    },
-    weekHeaderRow: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      marginTop: spacing.xs,
-    },
-    weekHeaderLabel: {
-      width: "14.2%",
-      textAlign: "center",
-      color: colors.textMuted,
-      fontFamily: fonts.bodyStrong,
-      fontSize: 12,
-    },
-    calendarGrid: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      marginTop: spacing.xs,
-      gap: 6,
-    },
-    dayCell: {
-      width: "13.6%",
-      aspectRatio: 1,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: colors.border,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: "#FFFFFF",
-    },
-    dayCellMuted: {
-      opacity: 0.45,
-    },
-    dayCellSelected: {
-      backgroundColor: colors.primary,
-      borderColor: colors.primary,
-    },
-    dayCellPeriod: {
-      backgroundColor: colors.backgroundAlt,
-      borderColor: colors.primaryDark,
-    },
-    dayCellOvulation: {
-      borderColor: colors.secondary,
-      borderWidth: 2,
-    },
-    dayCellFertility: {
-      backgroundColor: colors.cardSoft,
-    },
-    dayLabel: {
-      fontFamily: fonts.bodyStrong,
-      color: colors.text,
-      fontSize: 13,
-    },
-    dayLabelMuted: {
-      color: colors.textMuted,
-    },
-    dayLabelSelected: {
-      color: "#FFFFFF",
-    },
-    calendarHint: {
-      color: colors.textMuted,
-      fontFamily: fonts.body,
-      fontSize: 12,
-      lineHeight: 18,
-      marginTop: spacing.xs,
-    },
-    sectionTitle: {
-      fontFamily: fonts.heading,
-      fontSize: 22,
-      color: colors.text,
-    },
-    inputRow: {
-      flexDirection: "row",
-      gap: spacing.sm,
-    },
-    field: {
-      flex: 1,
-      gap: spacing.xs,
-    },
-    inputLabel: {
-      fontFamily: fonts.bodyStrong,
-      color: colors.textMuted,
-      fontSize: 13,
-    },
-    input: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.md,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.sm,
-      fontFamily: fonts.bodyStrong,
-      color: colors.text,
-      backgroundColor: colors.cardSoft,
-      fontSize: 15,
-    },
-    actionRow: {
-      flexDirection: "row",
-      gap: spacing.sm,
-    },
-    actionButton: {
-      flex: 1,
-    },
-    predictionRow: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      borderBottomWidth: 1,
-      borderColor: colors.border,
-      paddingVertical: spacing.xs,
-      gap: spacing.sm,
-    },
-    predictionLabel: {
-      fontFamily: fonts.bodyStrong,
-      color: colors.textMuted,
-      fontSize: 13,
-    },
-    predictionValue: {
-      fontFamily: fonts.bodyStrong,
-      color: colors.text,
-      fontSize: 14,
-      flexShrink: 1,
-      textAlign: "right",
-    },
-    historyRow: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      borderBottomWidth: 1,
-      borderColor: colors.border,
-      paddingVertical: spacing.xs,
-    },
-    historyRowSelected: {
-      backgroundColor: colors.cardSoft,
-      borderRadius: radius.md,
-      paddingHorizontal: spacing.sm,
-    },
-    historyDateBlock: {
-      gap: 2,
-      flex: 1,
-    },
-    historyDate: {
-      fontFamily: fonts.bodyStrong,
-      color: colors.text,
-    },
-    historyMeta: {
-      fontFamily: fonts.body,
-      color: colors.textMuted,
-    },
-    historySelected: {
-      fontFamily: fonts.bodyStrong,
-      color: colors.primaryDark,
-      fontSize: 12,
-    },
-    emptyHistory: {
-      fontFamily: fonts.body,
-      color: colors.textMuted,
-      textAlign: "center",
-    },
-    controlHint: {
-      color: colors.textMuted,
-      fontFamily: fonts.body,
-      lineHeight: 18,
-    },
-    resetButton: {
-      borderWidth: 1,
-      borderColor: colors.danger,
-      borderRadius: radius.full,
-    },
-    status: {
-      textAlign: "center",
-      color: colors.secondary,
-      fontFamily: fonts.bodyStrong,
-      lineHeight: 20,
-    },
-  });
 }

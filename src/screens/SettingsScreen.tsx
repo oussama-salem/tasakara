@@ -1,386 +1,338 @@
-import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Alert, Pressable, View, Linking, Platform } from "react-native";
 import { useAuth } from "../context/AuthContext";
 import { useAppTheme } from "../context/ThemeContext";
 import { useUserSettings } from "../hooks/useUserSettings";
 import { usePomodoro } from "../hooks/usePomodoro";
 import { useUserProfile } from "../hooks/useUserProfile";
+import { usePlanner } from "../context/PlannerContext";
 import { requestNotificationPermissions } from "../services/notificationService";
-import { fonts, radius, spacing } from "../theme";
 import { AnimatedButton } from "../components/AnimatedButton";
 import { GlassCard } from "../components/GlassCard";
 import { ScreenContainer } from "../components/ScreenContainer";
-import { TaskPriority } from "../types";
-import { getValidationMessage, updatePasswordSchema } from "../utils/validation";
+import { Label, Field, Choices, row, Toggle } from "../components/Controls";
+import {
+  getValidationMessage,
+  updatePasswordSchema,
+} from "../utils/validation";
 
-const priorities: TaskPriority[] = ["low", "medium", "high"];
+import config from "../../app.json";
 
 export function SettingsScreen() {
-  const { user, signOutUser, changePassword } = useAuth();
-  const { settings, update } = useUserSettings(user?.uid);
+  const {
+    user,
+    local,
+    signOutUser,
+    verify,
+    deleteAccount,
+    changePassword,
+    authLoading,
+  } = useAuth();
+  const { settings, update, device, deviceUpdate } = useUserSettings();
+  const { settings: pom, updateSettings } = usePomodoro();
   const { profile, updateUsername } = useUserProfile(user?.uid, user?.email);
-  const { settings: pomodoroSettings, updateSettings } = usePomodoro(user?.uid);
-  const { colors, themeKey, themeOptions, setTheme } = useAppTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-
-  const [status, setStatus] = useState<string | null>(null);
-  const [signingOut, setSigningOut] = useState(false);
-  const [usernameInput, setUsernameInput] = useState(profile.username);
-  const [newPassword, setNewPassword] = useState("");
-  const [updatingUsername, setUpdatingUsername] = useState(false);
-  const [changingPassword, setChangingPassword] = useState(false);
-
-  useEffect(() => {
-    setUsernameInput(profile.username);
-  }, [profile.username]);
-
-  const updateToggle = async (field: "remindersEnabled" | "motivationalMode", value: boolean) => {
-    try {
-      if (field === "remindersEnabled" && value) {
-        const granted = await requestNotificationPermissions();
-        if (!granted) {
-          await update({ remindersEnabled: false });
-          setStatus("Notification permission denied. Enable it from system settings.");
-          return;
-        }
-      }
-      await update({ [field]: value });
-      if (field === "remindersEnabled") {
-        setStatus(value ? "Notifications enabled." : "Notifications disabled.");
-      } else {
-        setStatus("Settings synced.");
-      }
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not update settings.");
+  const { colors, themeKey, themeOptions, setTheme, fr } = useAppTheme();
+  const [name, setName] = useState(profile.username);
+  const [current, old] = useState(""),
+    [password, next] = useState("");
+  const [about, show] = useState(false);
+  const store = usePlanner();
+  useEffect(() => setName(profile.username), [profile.username]);
+  function run(promise: Promise<unknown>, message?: string) {
+    void promise
+      .then(() => {
+        if (message) Alert.alert("Tasakara", message);
+      })
+      .catch((e) => Alert.alert("Tasakara", getValidationMessage(e)));
+  }
+  function confirm(
+    title: string,
+    message: string,
+    action: () => Promise<void>,
+  ) {
+    if (Platform.OS === "web") {
+      if (window.confirm(title + " " + message)) run(action());
+      return;
     }
-  };
-
-  const updatePriority = async (defaultPriority: TaskPriority) => {
-    try {
-      await update({ defaultPriority });
-      setStatus("Default priority updated.");
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not update priority.");
+    Alert.alert(title, message, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Confirm", style: "destructive", onPress: () => run(action()) },
+    ]);
+  }
+  async function alerts(enabled: boolean) {
+    if (enabled && !(await requestNotificationPermissions())) {
+      await update({ remindersEnabled: false });
+      Alert.alert(
+        "Alerts blocked",
+        "Allow notifications in device settings.",
+        Platform.OS === "web"
+          ? undefined
+          : [
+              { text: "Cancel" },
+              {
+                text: "Open settings",
+                onPress: () => run(Linking.openSettings()),
+              },
+            ],
+      );
+      return;
     }
-  };
-
-  const saveUsername = async () => {
-    setUpdatingUsername(true);
-    setStatus(null);
-    try {
-      const value = usernameInput.trim();
-      if (value.length < 2 || value.length > 40) {
-        throw new Error("Username must be between 2 and 40 characters.");
-      }
-      await updateUsername(value);
-      setStatus("Username updated.");
-    } catch (error) {
-      setStatus(getValidationMessage(error));
-    } finally {
-      setUpdatingUsername(false);
-    }
-  };
-
-  const savePassword = async () => {
-    setChangingPassword(true);
-    setStatus(null);
-    try {
-      updatePasswordSchema.parse({ password: newPassword });
-      await changePassword(newPassword);
-      setNewPassword("");
-      setStatus("Password updated successfully.");
-    } catch (error) {
-      setStatus(getValidationMessage(error));
-    } finally {
-      setChangingPassword(false);
-    }
-  };
-
-  const applyTheme = async (nextTheme: typeof themeKey) => {
-    try {
-      await setTheme(nextTheme);
-      setStatus("Theme updated across your app.");
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not update theme.");
-    }
-  };
-
+    await update({ remindersEnabled: enabled });
+  }
+  async function saveName() {
+    if (name.trim().length < 2 || name.trim().length > 40)
+      throw Error("Use 2–40 characters.");
+    await updateUsername(name.trim());
+  }
+  async function change() {
+    updatePasswordSchema.parse({ password });
+    await changePassword(password, current);
+    old("");
+    next("");
+  }
   return (
     <ScreenContainer>
+      <Label big>{fr ? "Réglages" : "Settings"}</Label>
       <GlassCard>
-        <Text style={styles.title}>Profile</Text>
-        <View style={styles.profileRow}>
-          <Text style={styles.profileLabel}>Username</Text>
-          <Text style={styles.profileValue}>{profile.username || "Not set"}</Text>
-        </View>
-        <View style={styles.profileRow}>
-          <Text style={styles.profileLabel}>Email</Text>
-          <Text style={styles.profileValue}>{profile.email || user?.email || "-"}</Text>
-        </View>
-        <View style={styles.profileRow}>
-          <Text style={styles.profileLabel}>Gender</Text>
-          <Text style={styles.profileValue}>{profile.gender === "female" ? "Female" : "Male"}</Text>
-        </View>
-      </GlassCard>
-
-      <GlassCard>
-        <Text style={styles.title}>Preferences</Text>
-
-        <View style={styles.toggleRow}>
-          <View style={styles.toggleText}>
-            <Text style={styles.label}>Notifications</Text>
-            <Text style={styles.hint}>Task, inactivity, and smart alerts on this device</Text>
-          </View>
-          <Switch
-            value={settings.remindersEnabled}
-            onValueChange={(value) => updateToggle("remindersEnabled", value)}
-            thumbColor={colors.card}
-            trackColor={{ true: colors.primary, false: colors.border }}
-          />
-        </View>
-
-        <View style={styles.toggleRow}>
-          <View style={styles.toggleText}>
-            <Text style={styles.label}>Motivational Mode</Text>
-            <Text style={styles.hint}>Show extra encouragement in focus flow</Text>
-          </View>
-          <Switch
-            value={settings.motivationalMode}
-            onValueChange={(value) => updateToggle("motivationalMode", value)}
-            thumbColor={colors.card}
-            trackColor={{ true: colors.secondary, false: colors.border }}
-          />
-        </View>
-
-        <View style={styles.priorityGroup}>
-          <Text style={styles.label}>Default Priority</Text>
-          <View style={styles.priorityRow}>
-            {priorities.map((priority) => (
-              <AnimatedButton
-                key={priority}
-                label={priority.toUpperCase()}
-                onPress={() => updatePriority(priority)}
-                variant={settings.defaultPriority === priority ? "primary" : "ghost"}
-                style={styles.priorityButton}
-              />
-            ))}
-          </View>
-        </View>
-      </GlassCard>
-
-      <GlassCard>
-        <Text style={styles.title}>Theme Customization</Text>
-        <Text style={styles.hint}>Choose a color mood for the whole app.</Text>
-        <View style={styles.themeGrid}>
-          {themeOptions.map((option) => {
-            const selected = option.key === themeKey;
-            return (
-              <Pressable
-                key={option.key}
-                onPress={() => applyTheme(option.key)}
-                style={[
-                  styles.themeOption,
-                  { borderColor: option.color },
-                  selected ? styles.themeOptionSelected : null,
-                ]}
-              >
-                <View style={[styles.themeDot, { backgroundColor: option.color }]} />
-                <Text style={styles.themeLabel}>{option.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </GlassCard>
-
-      <GlassCard>
-        <Text style={styles.title}>Account Security</Text>
-        <View style={styles.fieldGroup}>
-          <Text style={styles.label}>Change Username</Text>
-          <TextInput
-            value={usernameInput}
-            onChangeText={setUsernameInput}
-            placeholder="Your username"
-            placeholderTextColor={colors.textMuted}
-            style={styles.input}
-          />
-          <AnimatedButton
-            label="Save Username"
-            variant="secondary"
-            onPress={saveUsername}
-            loading={updatingUsername}
-          />
-        </View>
-
-        <View style={styles.fieldGroup}>
-          <Text style={styles.label}>Change Password</Text>
-          <TextInput
-            secureTextEntry
-            value={newPassword}
-            onChangeText={setNewPassword}
-            placeholder="8+ chars, upper/lowercase, number"
-            placeholderTextColor={colors.textMuted}
-            style={styles.input}
-          />
-          <AnimatedButton
-            label="Update Password"
-            variant="secondary"
-            onPress={savePassword}
-            loading={changingPassword}
-          />
-          <Text style={styles.hint}>If prompted, sign out and log back in before retrying.</Text>
-        </View>
-      </GlassCard>
-
-      <GlassCard>
-        <Text style={styles.title}>Device & Focus</Text>
-        <Text style={styles.hint}>
-          Pomodoro notifications: {pomodoroSettings.notificationsEnabled ? "Enabled" : "Disabled"}
-        </Text>
+        <Label title>{fr ? "Profil" : "Profile"}</Label>
+        <Label muted>
+          {local
+            ? fr
+              ? "Sur cet appareil uniquement"
+              : "Device only · no cloud sync"
+            : user?.email}
+        </Label>
+        <Field
+          label={fr ? "Nom" : "Username"}
+          value={name}
+          onChangeText={setName}
+        />
         <AnimatedButton
-          label="Enable Pomodoro Alerts"
-          onPress={async () => {
-            const granted = await requestNotificationPermissions();
-            await updateSettings({ notificationsEnabled: granted });
-            setStatus(granted ? "Notifications enabled." : "Notification permission denied.");
-          }}
+          label={fr ? "Enregistrer" : "Save name"}
+          variant="ghost"
+          onPress={() => run(saveName(), "Name saved.")}
         />
       </GlassCard>
-
+      <GlassCard>
+        <Label title>{fr ? "Apparence" : "Appearance"}</Label>
+        <Choices
+          values={["system", "light", "dark"] as const}
+          value={device.appearance}
+          onChange={(appearance) => run(deviceUpdate({ appearance }))}
+        />
+        <View style={row}>
+          {themeOptions.map((o) => (
+            <Pressable
+              key={o.key}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: o.key === themeKey }}
+              onPress={() => run(setTheme(o.key))}
+              style={[
+                row,
+                {
+                  flexGrow: 1,
+                  borderRadius: 18,
+                  padding: 13,
+                  borderWidth: 1,
+                  backgroundColor:
+                    themeKey === o.key ? colors.backgroundAlt : colors.card,
+                  borderColor:
+                    themeKey === o.key ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <View
+                style={{
+                  width: 15,
+                  height: 15,
+                  borderRadius: 10,
+                  backgroundColor: o.color,
+                }}
+              />
+              <Label muted>{o.label}</Label>
+            </Pressable>
+          ))}
+        </View>
+        <Label muted>
+          {fr
+            ? "Langue de navigation et accueil"
+            : "Navigation & home language"}
+        </Label>
+        <Choices
+          values={["English", "Français"] as const}
+          value={device.language}
+          onChange={(language) => run(deviceUpdate({ language }))}
+        />
+      </GlassCard>
+      <GlassCard>
+        <Label title>{fr ? "Préférences" : "Preferences"}</Label>
+        <Label muted>Default priority</Label>
+        <Choices
+          values={["low", "medium", "high"] as const}
+          value={settings.defaultPriority}
+          onChange={(defaultPriority) => run(update({ defaultPriority }))}
+        />
+        <Toggle
+          label="Notifications"
+          value={settings.remindersEnabled}
+          onChange={(v) => run(alerts(v))}
+        />
+        {settings.remindersEnabled && (
+          <>
+            <Toggle
+              label="Show task titles in alerts"
+              value={device.showTitles}
+              onChange={(showTitles) => run(deviceUpdate({ showTitles }))}
+            />
+            <Toggle
+              label="Focus timer alerts"
+              value={pom.notificationsEnabled}
+              onChange={(notificationsEnabled) =>
+                run(updateSettings({ notificationsEnabled }))
+              }
+            />
+            <Toggle
+              label="Alert sound"
+              value={device.sound}
+              onChange={(sound) => run(deviceUpdate({ sound }))}
+            />
+            {Platform.OS !== "web" && (
+              <AnimatedButton
+                label="Device notification settings"
+                variant="ghost"
+                onPress={() => run(Linking.openSettings())}
+              />
+            )}
+          </>
+        )}
+        <Toggle
+          label="Haptics & vibration"
+          value={device.haptics}
+          onChange={(haptics) => run(deviceUpdate({ haptics }))}
+        />
+        <Toggle
+          label="Motivation & check-ins"
+          value={settings.motivationalMode}
+          onChange={(motivationalMode) => run(update({ motivationalMode }))}
+        />
+      </GlassCard>
+      <GlassCard>
+        <Label title>{fr ? "Confidentialité" : "Privacy"}</Label>
+        <Toggle
+          label="Show period & cycle tracker"
+          value={!!settings.showPeriod}
+          onChange={(showPeriod) => run(update({ showPeriod }))}
+        />
+        <Label muted>
+          Hiding the tracker keeps your history. Use Reset in Cycle to erase it.
+        </Label>
+        {settings.showPeriod && (
+          <Label muted>
+            Choose reminder days and time in Cycle. Alerts hide cycle details.
+          </Label>
+        )}
+        <Label muted>
+          {local
+            ? "Signing out erases this device-only planner."
+            : store.current.pending.length + " changes waiting to sync"}
+        </Label>
+        {!local && (
+          <AnimatedButton
+            label="Clear cache & sign out"
+            variant="ghost"
+            onPress={() =>
+              confirm(
+                "Clear device cache?",
+                "Synced data will remain online. This clears device settings and active timers.",
+                async () => {
+                  await store.clear();
+                  await signOutUser();
+                },
+              )
+            }
+          />
+        )}
+      </GlassCard>
+      {!local && (
+        <GlassCard>
+          <Label title>Account security</Label>
+          <AnimatedButton
+            label="Send verification email"
+            loading={authLoading}
+            variant="ghost"
+            onPress={() => run(verify(), "Check your inbox.")}
+          />
+          <Field
+            label="Current password"
+            secureTextEntry
+            autoCapitalize="none"
+            value={current}
+            onChangeText={old}
+          />
+          <Field
+            label="New password"
+            secureTextEntry
+            autoCapitalize="none"
+            value={password}
+            onChangeText={next}
+          />
+          <AnimatedButton
+            label="Update password"
+            loading={authLoading}
+            disabled={!current || !password}
+            onPress={() => run(change(), "Password updated.")}
+          />
+          <Label muted>
+            To delete your account, enter your current password above. Sync all
+            changes first.
+          </Label>
+          <AnimatedButton
+            label="Delete account"
+            variant="danger"
+            disabled={
+              !current ||
+              !store.connected ||
+              !!store.current.pending.length ||
+              authLoading
+            }
+            onPress={() =>
+              confirm(
+                "Permanently delete your account?",
+                "This removes your sign-in and all Tasakara data. This cannot be undone.",
+                () => deleteAccount(current),
+              )
+            }
+          />
+        </GlassCard>
+      )}
       <AnimatedButton
-        label="Sign Out"
-        variant="danger"
-        loading={signingOut}
-        onPress={async () => {
-          setSigningOut(true);
-          try {
-            await signOutUser();
-          } finally {
-            setSigningOut(false);
-          }
-        }}
+        label={"About Tasakara · " + config.expo.version}
+        variant="ghost"
+        onPress={() => show(!about)}
       />
-
-      {status ? <Text style={styles.status}>{status}</Text> : null}
+      {about && (
+        <GlassCard>
+          <Label title>Tasakara</Label>
+          <Label muted>
+            A planner for tasks, focus and optional cycle tracking. Your device
+            settings stay here. Tasks and timers work offline.
+          </Label>
+        </GlassCard>
+      )}
+      <AnimatedButton
+        label={local ? "Erase local planner & sign out" : "Sign out"}
+        variant="danger"
+        loading={authLoading}
+        onPress={() =>
+          local
+            ? confirm(
+                "Erase device-only data?",
+                "All tasks, timers, settings and cycle records on this local plan will be permanently removed.",
+                signOutUser,
+              )
+            : run(signOutUser())
+        }
+      />
     </ScreenContainer>
   );
-}
-
-function createStyles(colors: {
-  backgroundAlt: string;
-  border: string;
-  card: string;
-  text: string;
-  textMuted: string;
-}) {
-  return StyleSheet.create({
-    title: {
-      fontFamily: fonts.heading,
-      color: colors.text,
-      fontSize: 24,
-    },
-    profileRow: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      borderBottomWidth: 1,
-      borderColor: colors.border,
-      paddingVertical: spacing.xs,
-      gap: spacing.sm,
-    },
-    profileLabel: {
-      fontFamily: fonts.bodyStrong,
-      fontSize: 14,
-      color: colors.textMuted,
-    },
-    profileValue: {
-      flex: 1,
-      textAlign: "right",
-      fontFamily: fonts.bodyStrong,
-      fontSize: 15,
-      color: colors.text,
-    },
-    toggleRow: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      borderBottomWidth: 1,
-      borderColor: colors.border,
-      paddingVertical: spacing.sm,
-    },
-    toggleText: {
-      flex: 1,
-      gap: 4,
-      marginRight: spacing.sm,
-    },
-    label: {
-      fontFamily: fonts.bodyStrong,
-      color: colors.text,
-      fontSize: 15,
-    },
-    hint: {
-      fontFamily: fonts.body,
-      color: colors.textMuted,
-      fontSize: 13,
-      lineHeight: 18,
-    },
-    priorityGroup: {
-      gap: spacing.xs,
-    },
-    priorityRow: {
-      flexDirection: "row",
-      gap: spacing.xs,
-    },
-    priorityButton: {
-      flex: 1,
-      borderRadius: radius.full,
-    },
-    fieldGroup: {
-      gap: spacing.xs,
-    },
-    input: {
-      borderRadius: radius.md,
-      borderColor: colors.border,
-      borderWidth: 1,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      fontFamily: fonts.body,
-      color: colors.text,
-      backgroundColor: colors.card,
-      fontSize: 16,
-    },
-    themeGrid: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: spacing.sm,
-    },
-    themeOption: {
-      width: "48%",
-      borderWidth: 1,
-      borderRadius: radius.md,
-      paddingVertical: spacing.sm,
-      paddingHorizontal: spacing.sm,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: spacing.xs,
-      backgroundColor: colors.card,
-    },
-    themeOptionSelected: {
-      backgroundColor: colors.backgroundAlt,
-    },
-    themeDot: {
-      width: 14,
-      height: 14,
-      borderRadius: radius.full,
-    },
-    themeLabel: {
-      fontFamily: fonts.bodyStrong,
-      color: colors.text,
-      fontSize: 14,
-    },
-    status: {
-      textAlign: "center",
-      color: colors.text,
-      fontFamily: fonts.bodyStrong,
-      lineHeight: 20,
-    },
-  });
 }

@@ -16,7 +16,10 @@ describe("chatbot local fallback parser", () => {
 
   it("detects urgency and sets high priority", () => {
     const now = new Date("2026-04-08T10:00:00Z");
-    const draft = parseTaskFromTextFallback("urgent: submit project report today", now);
+    const draft = parseTaskFromTextFallback(
+      "urgent: submit project report today",
+      now,
+    );
 
     expect(draft.priority).toBe("high");
     expect(draft.confidence).toBeGreaterThan(0.5);

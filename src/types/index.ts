@@ -3,7 +3,14 @@ export type TaskSource = "manual" | "chatbot";
 export type UserGender = "male" | "female";
 export type ThemeKey = "sunset" | "mint-bloom" | "ocean-breeze" | "berry-blush";
 
-export interface Task {
+export interface TaskExtras {
+  description?: string;
+  category?: string;
+  repeat?: "none" | "daily" | "weekly" | "monthly";
+  reminderMinutes?: number;
+  checklist?: { label: string; done: boolean }[];
+}
+export interface Task extends TaskExtras {
   id: string;
   title: string;
   date: string;
@@ -16,7 +23,7 @@ export interface Task {
   source: TaskSource;
 }
 
-export interface TaskInput {
+export interface TaskInput extends TaskExtras {
   title: string;
   date: string;
   time: string;
@@ -44,6 +51,7 @@ export interface PomodoroSession {
 }
 
 export interface PomodoroSettings {
+  autoStart?: boolean;
   workMinutes: number;
   shortBreakMinutes: number;
   longBreakMinutes: number;
@@ -52,6 +60,7 @@ export interface PomodoroSettings {
 }
 
 export interface UserSettings {
+  showPeriod?: boolean;
   remindersEnabled: boolean;
   motivationalMode: boolean;
   defaultPriority: TaskPriority;
@@ -86,7 +95,8 @@ export interface PeriodData {
   prediction: PeriodPrediction | null;
 }
 
-export interface ParsedTaskDraft {
+export interface ParsedTaskDraft extends TaskExtras {
+  clarification?: string;
   title: string;
   date: string;
   time: string;

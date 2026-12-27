@@ -1,91 +1,63 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
+import { usePlanner, newId } from "../context/PlannerContext";
 import { Task, TaskInput } from "../types";
 import {
-  createTask,
-  deleteTask,
-  subscribeToTasks,
-  toggleTaskCompletion,
-  updateTask,
+  makeTask,
+  taskPatch,
+  completionPatch,
+  selectTasks,
 } from "../services/tasksService";
-
-export function useTasks(uid: string | undefined) {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!uid) {
-      setTasks([]);
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    const unsubscribe = subscribeToTasks(uid, (nextTasks) => {
-      setTasks(nextTasks);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [uid]);
-
-  const incompleteCount = useMemo(
-    () => tasks.filter((task) => !task.completed).length,
-    [tasks],
+export function useTasks(_uid?: string) {
+  const store = usePlanner();
+  const raw = store.current.data.tasks;
+  const tasks = useMemo(
+    () =>
+      selectTasks(
+        Object.entries(raw ?? {}).map(([id, t]) => ({ ...t, id })),
+        "All",
+        "Due date",
+        "",
+        Date.now(),
+      ),
+    [raw],
   );
-
-  const completedCount = useMemo(
-    () => tasks.filter((task) => task.completed).length,
-    [tasks],
-  );
-
-  const create = useCallback(
-    async (input: TaskInput) => {
-      if (!uid) {
-        throw new Error("You must be logged in to create tasks.");
-      }
-      return createTask(uid, input);
-    },
-    [uid],
-  );
-
-  const update = useCallback(
-    async (taskId: string, input: TaskInput) => {
-      if (!uid) {
-        throw new Error("You must be logged in to update tasks.");
-      }
-      return updateTask(uid, taskId, input);
-    },
-    [uid],
-  );
-
-  const remove = useCallback(
-    async (taskId: string) => {
-      if (!uid) {
-        throw new Error("You must be logged in to delete tasks.");
-      }
-      return deleteTask(uid, taskId);
-    },
-    [uid],
-  );
-
-  const toggleCompleted = useCallback(
-    async (taskId: string, completed: boolean) => {
-      if (!uid) {
-        throw new Error("You must be logged in to update tasks.");
-      }
-      return toggleTaskCompletion(uid, taskId, completed);
-    },
-    [uid],
-  );
-
+  const completedCount = tasks.filter((t) => t.completed).length;
+  function existing(all: typeof raw, id: string) {
+    const task = all?.[id];
+    if (!task) throw Error("Task no longer available.");
+    return task;
+  }
   return {
     tasks,
-    loading,
-    incompleteCount,
     completedCount,
-    create,
-    update,
-    remove,
-    toggleCompleted,
+    incompleteCount: tasks.length - completedCount,
+    loading: !store.ready,
+    create: async (input: TaskInput) => {
+      const task = makeTask(input, newId(), Date.now());
+      await store.patch(taskPatch(task.id, task));
+      return task;
+    },
+    update: (id: string, input: TaskInput) =>
+      store.patch((data) =>
+        taskPatch(
+          id,
+          makeTask(input, id, Date.now(), existing(data.tasks, id)),
+        ),
+      ),
+    toggleCompleted: (id: string, done: boolean) =>
+      store.patch((data) =>
+        completionPatch(
+          existing(data.tasks, id),
+          done,
+          data.tasks ?? {},
+          Date.now(),
+        ),
+      ),
+    remove: (id: string) => store.patch(taskPatch(id, null)),
+    restore: (t: Task) =>
+      store.patch((data) => {
+        if (data.tasks?.[t.id]) throw Error("This task already exists.");
+        return taskPatch(t.id, makeTask(t, t.id, Date.now(), t));
+      }),
   };
 }

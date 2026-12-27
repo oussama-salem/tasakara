@@ -3,7 +3,7 @@ import {
   PropsWithChildren,
   useContext,
   useEffect,
-  useMemo,
+  useRef,
   useState,
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -15,180 +15,198 @@ import {
   signOut,
   updatePassword,
   updateProfile,
-  User,
+  reauthenticateWithCredential,
+  EmailAuthProvider,
+  deleteUser,
+  sendEmailVerification,
 } from "firebase/auth";
-import { auth } from "../config/firebase";
+import { ref, get, remove, set } from "firebase/database";
+import { Alert } from "react-native";
+import { auth, database } from "../config/firebase";
 import { initializeUserProfile } from "../services/profileService";
+import { clearNotifications } from "../services/notificationService";
 import { UserGender } from "../types";
+import { getRandomBytes } from "expo-crypto";
+import { bytesToHex } from "@noble/ciphers/utils";
+import { removePrivate } from "../services/storage";
 
-interface SignUpPayload {
-  username: string;
-  email: string;
-  password: string;
-  gender: UserGender;
+interface Account {
+  uid: string;
+  email: string | null;
 }
-
 interface AuthContextValue {
-  user: User | null;
+  user: Account | null;
+  local: boolean;
   initializing: boolean;
   authLoading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (payload: SignUpPayload) => Promise<void>;
+  signUp: (payload: {
+    username: string;
+    email: string;
+    password: string;
+    gender: UserGender;
+  }) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
-  changePassword: (nextPassword: string) => Promise<void>;
+  changePassword: (password: string, current: string) => Promise<void>;
   signOutUser: () => Promise<void>;
+  openLocalPlanner: () => Promise<void>;
+  verify: () => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
 }
-
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
-const AUTH_SESSION_KEY = "@taskara/auth/session";
-
-interface SessionSnapshot {
-  lastSeenAt: number;
-  uid: string;
-}
-
-async function persistSessionSnapshot(nextUser: User | null) {
-  if (!nextUser) {
-    await AsyncStorage.removeItem(AUTH_SESSION_KEY);
-    return;
-  }
-
-  const snapshot: SessionSnapshot = {
-    uid: nextUser.uid,
-    lastSeenAt: Date.now(),
+const Context = createContext<AuthContextValue | undefined>(undefined);
+const key = "@taskara/auth/session";
+function authError(e: unknown) {
+  const code = (e as { code?: string })?.code?.replace("auth/", "");
+  const reasons: Record<string, string> = {
+    "invalid-credential": "Incorrect email or password.",
+    "user-not-found": "Incorrect email or password.",
+    "wrong-password": "Incorrect email or password.",
+    "invalid-login-credentials": "Incorrect email or password.",
+    "email-already-in-use": "That email is already registered. Try signing in.",
+    "invalid-email": "Please check your email address.",
+    "user-disabled": "This account is disabled.",
+    "weak-password": "Use a stronger password.",
+    "requires-recent-login": "Sign in again and retry.",
+    "too-many-requests": "Too many attempts. Please wait before trying again.",
+    "network-request-failed": "Check your connection and try again.",
+    "operation-not-allowed": "Email sign-in is unavailable for this project.",
   };
-
-  await AsyncStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(snapshot));
-}
-
-function mapAuthError(error: unknown): Error {
-  if (!(error instanceof Error)) {
-    return new Error("Authentication failed.");
-  }
-
-  const message = error.message.toLowerCase();
-  if (message.includes("invalid-credential") || message.includes("wrong-password")) {
-    return new Error("Incorrect email or password.");
-  }
-  if (message.includes("email-already-in-use")) {
-    return new Error("That email is already registered.");
-  }
-  if (message.includes("invalid-email")) {
-    return new Error("Email format is invalid.");
-  }
-  if (message.includes("user-not-found")) {
-    return new Error("No account exists for that email.");
-  }
-  if (message.includes("weak-password")) {
-    return new Error("Password is too weak. Use upper/lowercase letters and a number.");
-  }
-  if (message.includes("requires-recent-login")) {
-    return new Error("For security, please sign out and sign back in before changing your password.");
-  }
-  if (message.includes("too-many-requests")) {
-    return new Error("Too many attempts. Please wait a moment and try again.");
-  }
-  if (message.includes("network-request-failed")) {
-    return new Error("Network error. Please check your connection.");
-  }
-
-  return error;
-}
-
-export function AuthProvider({ children }: PropsWithChildren) {
-  const [user, setUser] = useState<User | null>(null);
-  const [initializing, setInitializing] = useState(true);
-  const [authLoading, setAuthLoading] = useState(false);
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser);
-      void persistSessionSnapshot(nextUser).catch(() => {
-        // Session metadata is non-critical and should not block authentication.
-      });
-      setInitializing(false);
-    });
-
-    return unsubscribe;
-  }, []);
-
-  const value = useMemo<AuthContextValue>(
-    () => ({
-      user,
-      initializing,
-      authLoading,
-      signIn: async (email, password) => {
-        setAuthLoading(true);
-        try {
-          await signInWithEmailAndPassword(auth, email, password);
-        } catch (error) {
-          throw mapAuthError(error);
-        } finally {
-          setAuthLoading(false);
-        }
-      },
-      signUp: async ({ username, email, password, gender }) => {
-        setAuthLoading(true);
-        try {
-          const credential = await createUserWithEmailAndPassword(auth, email, password);
-          await updateProfile(credential.user, { displayName: username }).catch(() => {
-            // Profile metadata is also stored in the database, so this can fail safely.
-          });
-          await initializeUserProfile(credential.user.uid, {
-            username,
-            email,
-            gender,
-          });
-        } catch (error) {
-          throw mapAuthError(error);
-        } finally {
-          setAuthLoading(false);
-        }
-      },
-      resetPassword: async (email) => {
-        setAuthLoading(true);
-        try {
-          await sendPasswordResetEmail(auth, email);
-        } catch (error) {
-          throw mapAuthError(error);
-        } finally {
-          setAuthLoading(false);
-        }
-      },
-      changePassword: async (nextPassword) => {
-        setAuthLoading(true);
-        try {
-          const currentUser = auth.currentUser;
-          if (!currentUser) {
-            throw new Error("You must be logged in to change your password.");
-          }
-          await updatePassword(currentUser, nextPassword);
-        } catch (error) {
-          throw mapAuthError(error);
-        } finally {
-          setAuthLoading(false);
-        }
-      },
-      signOutUser: async () => {
-        try {
-          await signOut(auth);
-        } finally {
-          await AsyncStorage.removeItem(AUTH_SESSION_KEY).catch(() => {
-            // Best-effort cleanup of local session metadata on sign out.
-          });
-        }
-      },
-    }),
-    [authLoading, initializing, user],
+  return Error(
+    (code && reasons[code]) ||
+      "Could not complete this request. Check your connection and retry.",
   );
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
-
+async function reauth(password: string) {
+  const u = auth.currentUser;
+  if (!u?.email || !password) throw Error();
+  await reauthenticateWithCredential(
+    u,
+    EmailAuthProvider.credential(u.email, password),
+  );
+  return u;
+}
+export function AuthProvider({ children }: PropsWithChildren) {
+  const [user, setUser] = useState<Account | null>(null);
+  const [initializing, setInitializing] = useState(true),
+    [authLoading, setLoading] = useState(false);
+  const locked = useRef(false);
+  const local = !!user?.uid.startsWith("device:");
+  useEffect(() => {
+    let current = 0;
+    const stop = onAuthStateChanged(
+      auth,
+      async (u) => {
+        const token = ++current;
+        const saved = u
+          ? null
+          : await AsyncStorage.getItem(key).catch(() => null);
+        if (token !== current) return;
+        const guest =
+          saved && /^device:[a-f0-9]{24}$/.test(saved)
+            ? { uid: saved, email: null }
+            : null;
+        setUser(u ?? guest);
+        setInitializing(false);
+        if (!u && !guest) void clearNotifications().catch(() => {});
+      },
+      () => setInitializing(false),
+    );
+    const timeout = setTimeout(() => setInitializing(false), 12000);
+    return () => {
+      current++;
+      clearTimeout(timeout);
+      stop();
+    };
+  }, []);
+  const run = async (fn: () => Promise<unknown>) => {
+    if (locked.current) return;
+    locked.current = true;
+    setLoading(true);
+    try {
+      await fn();
+    } catch (e) {
+      throw authError(e);
+    } finally {
+      locked.current = false;
+      setLoading(false);
+    }
+  };
+  const value: AuthContextValue = {
+    user,
+    local,
+    initializing,
+    authLoading,
+    signIn: (email, password) =>
+      run(() => signInWithEmailAndPassword(auth, email.trim(), password)),
+    signUp: ({ username, email, password, gender }) =>
+      run(async () => {
+        const { user: u } = await createUserWithEmailAndPassword(
+          auth,
+          email.trim(),
+          password,
+        );
+        await Promise.allSettled([
+          updateProfile(u, { displayName: username }),
+          initializeUserProfile(u.uid, {
+            username,
+            email: email.trim(),
+            gender,
+          }),
+        ]).then(([, db]) => {
+          if (db.status === "rejected")
+            Alert.alert(
+              "Account created",
+              "Your profile could not sync. Check your connection and save your name in Settings.",
+            );
+        });
+      }),
+    resetPassword: (email) =>
+      run(() => sendPasswordResetEmail(auth, email.trim())),
+    changePassword: (password, current) =>
+      run(async () => updatePassword(await reauth(current), password)),
+    verify: () =>
+      run(async () => {
+        if (!auth.currentUser) throw Error();
+        await sendEmailVerification(auth.currentUser);
+      }),
+    deleteAccount: (password) =>
+      run(async () => {
+        const u = await reauth(password);
+        const path = ref(database, "users/" + u.uid);
+        const data = (await get(path)).val();
+        await remove(path);
+        try {
+          await deleteUser(u);
+        } catch (error) {
+          if (auth.currentUser?.uid === u.uid && data) await set(path, data);
+          throw error;
+        }
+        await Promise.allSettled([
+          clearNotifications(),
+          removePrivate("@taskara/planner/v1/" + u.uid),
+        ]);
+      }),
+    openLocalPlanner: () =>
+      run(async () => {
+        if (auth.currentUser) throw Error();
+        const uid = "device:" + bytesToHex(getRandomBytes(12));
+        await AsyncStorage.setItem(key, uid);
+        setUser({ uid, email: null });
+      }),
+    signOutUser: () =>
+      run(async () => {
+        await clearNotifications();
+        await AsyncStorage.removeItem(key);
+        if (local && user) {
+          await removePrivate("@taskara/planner/v1/" + user.uid);
+          setUser(null);
+        } else await signOut(auth);
+      }),
+  };
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
 export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within AuthProvider.");
-  }
-  return context;
+  const c = useContext(Context);
+  if (!c) throw Error("Missing authentication provider");
+  return c;
 }

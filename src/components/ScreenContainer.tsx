@@ -1,8 +1,8 @@
+import { SafeAreaView } from "react-native-safe-area-context";
 import { PropsWithChildren } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   View,
@@ -14,29 +14,38 @@ import { spacing } from "../theme";
 
 interface ScreenContainerProps extends PropsWithChildren {
   scroll?: boolean;
+  scrollRef?: React.RefObject<ScrollView | null>;
   contentStyle?: ViewStyle;
 }
 
-export function ScreenContainer({ children, scroll = true, contentStyle }: ScreenContainerProps) {
+export function ScreenContainer({
+  children,
+  scroll = true,
+  scrollRef,
+  contentStyle,
+}: ScreenContainerProps) {
   const { gradients } = useAppTheme();
 
   const content = (
-    <View style={[styles.content, contentStyle]}>
+    <View style={[styles.content, !scroll && { flex: 1 }, contentStyle]}>
       {children}
     </View>
   );
 
   return (
     <LinearGradient colors={gradients.hero} style={styles.gradient}>
-      <SafeAreaView style={styles.safe}>
+      <SafeAreaView edges={["top", "left", "right"]} style={styles.safe}>
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 18}
+          keyboardVerticalOffset={0}
           style={styles.safe}
         >
           {scroll ? (
             <ScrollView
-              keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+              ref={scrollRef}
+              keyboardDismissMode={
+                Platform.OS === "ios" ? "interactive" : "on-drag"
+              }
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.scroll}
               showsVerticalScrollIndicator={false}
@@ -64,6 +73,9 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
+    width: "100%",
+    maxWidth: 780,
+    alignSelf: "center",
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     gap: spacing.md,
