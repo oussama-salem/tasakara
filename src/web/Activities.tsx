@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { usePlanner, newId } from "../context/PlannerContext";
 import { useTasks } from "../hooks/useTasks";
@@ -10,7 +10,7 @@ import { gymWeek, gymPatch, schedules, levels } from "../services/gym";
 import { start, idle, left, pause } from "../utils/timer";
 import { formatDuration } from "../utils/date";
 import type { PomodoroSessionType } from "../types";
-import { Card, Toggle, Select, useUI } from "./Shared";
+import { Card, Icon, Toggle, Select, useUI } from "./Shared";
 import { TaskRow } from "./Tasks";
 
 const modes = {
@@ -24,33 +24,108 @@ export function Timer({ mini = false }: { mini?: boolean }) {
     t = store.timer,
     now = useNow(t.phase === "running" ? 500 : 0);
   const remaining = left(t, now);
+  const panel = useRef<HTMLElement>(null);
+  const fallback = useRef<HTMLDialogElement>(null);
+  const expandButton = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  const [view, setView] = useState<"inline" | "fullscreen" | "dialog">(
+    "inline",
+  );
+  const expanded = view !== "inline";
+  const compact = mini && !expanded;
+  const screenLabel = expanded ? "Exit full screen" : "Full screen";
+
+  useEffect(() => {
+    // The browser can leave fullscreen via Escape or its own window controls.
+    const sync = () => {
+      setView(
+        document.fullscreenElement === panel.current ? "fullscreen" : "inline",
+      );
+    };
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+
+  useEffect(() => {
+    const dialog = fallback.current;
+    dialog?.showModal();
+    // The overview and modal render a different button when switching views.
+    if (expanded || restoreFocus.current)
+      expandButton.current?.focus({ preventScroll: true });
+    restoreFocus.current = expanded;
+    return () => dialog?.close();
+  }, [expanded]);
+
+  async function toggleScreen() {
+    const element = panel.current;
+    if (!element) return;
+    if (view === "dialog") {
+      setView("inline");
+    } else if (document.fullscreenElement === element) {
+      await document.exitFullscreen();
+    } else {
+      try {
+        await element.requestFullscreen();
+      } catch {
+        // A modal fills the tab on mobile browsers and restricted embeds.
+        setView("dialog");
+      }
+    }
+  }
   function change(mode: PomodoroSessionType) {
     if (t.phase !== "idle" && !confirm("Discard this unfinished timer?"))
       return;
     void run(() => store.setTimer((x) => idle(store.settings, mode, x.cycles)));
   }
-  return (
-    <section className={"timer " + (mini ? "compact" : "")}>
-      {mini ? (
+  const screenButton = (
+    <button
+      ref={expandButton}
+      className="screenToggle"
+      aria-label={screenLabel}
+      title={screenLabel}
+      onClick={() => void run(toggleScreen)}
+    >
+      <Icon name={expanded ? "Collapse" : "Expand"} />
+      {!compact && !expanded && <span>{screenLabel}</span>}
+    </button>
+  );
+  const timer = (
+    <section
+      ref={panel}
+      className={
+        "timer" + (expanded ? " immersive" : compact ? " compact" : "")
+      }
+      aria-label="Pomodoro"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && view === "fullscreen") void run(toggleScreen);
+      }}
+    >
+      {compact ? (
         <div className="between">
           <strong>{modes[t.mode]}</strong>
-          <button aria-label="Open timer" onClick={() => nav("Focus")}>
-            ↗
-          </button>
+          <div className="row">
+            {screenButton}
+            <button aria-label="Open timer" onClick={() => nav("Focus")}>
+              ↗
+            </button>
+          </div>
         </div>
       ) : (
-        <div className="row">
-          {(Object.keys(modes) as PomodoroSessionType[]).map((key) => (
-            <button
-              key={key}
-              aria-pressed={key === t.mode}
-              onClick={() => {
-                if (key !== t.mode) change(key);
-              }}
-            >
-              {modes[key]}
-            </button>
-          ))}
+        <div className="timerHeader">
+          <div className="row" role="group" aria-label="Timer mode">
+            {(Object.keys(modes) as PomodoroSessionType[]).map((key) => (
+              <button
+                key={key}
+                aria-pressed={key === t.mode}
+                onClick={() => {
+                  if (key !== t.mode) change(key);
+                }}
+              >
+                {modes[key]}
+              </button>
+            ))}
+          </div>
+          {screenButton}
         </div>
       )}
       <div
@@ -63,11 +138,13 @@ export function Timer({ mini = false }: { mini?: boolean }) {
         }}
       >
         <div>
-          <strong>{formatDuration(Math.ceil(remaining / 1000))}</strong>
+          <strong role="timer">
+            {formatDuration(Math.ceil(remaining / 1000))}
+          </strong>
           <small>{t.phase === "paused" ? "Paused" : modes[t.mode]}</small>
         </div>
       </div>
-      <div className="row">
+      <div className="row timerActions">
         <button
           className="primary"
           onClick={() =>
@@ -87,7 +164,7 @@ export function Timer({ mini = false }: { mini?: boolean }) {
               : "Start"}
         </button>
         <button onClick={() => change(t.mode)}>Reset</button>
-        {!mini && (
+        {!compact && (
           <button
             onClick={() => change(t.mode === "work" ? "short-break" : "work")}
           >
@@ -96,6 +173,18 @@ export function Timer({ mini = false }: { mini?: boolean }) {
         )}
       </div>
     </section>
+  );
+  return view === "dialog" ? (
+    <dialog
+      className="timerDialog"
+      ref={fallback}
+      aria-label="Pomodoro"
+      onCancel={() => setView("inline")}
+    >
+      {timer}
+    </dialog>
+  ) : (
+    timer
   );
 }
 export function Focus() {

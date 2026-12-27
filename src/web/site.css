@@ -473,6 +473,144 @@
 .desk .timer .row {
   justify-content: center;
 }
+.desk .timerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: 12px;
+}
+.desk .timer .screenToggle {
+  min-width: 42px;
+  min-height: 42px;
+  padding: 9px;
+  margin-left: auto;
+}
+.desk .timer:not(.immersive) .timerHeader {
+  container-type: inline-size;
+  gap: 6px;
+}
+@container (max-width: 440px) {
+  .desk .timerHeader .screenToggle span {
+    display: none;
+  }
+  .desk .timerHeader .row {
+    gap: 4px;
+  }
+  .desk .timerHeader .row button {
+    padding: 10px 8px;
+    font-size: 13px;
+  }
+}
+@container (max-width: 295px) {
+  .desk .timerHeader .row button {
+    padding: 11px 5px;
+    font-size: 12px;
+  }
+}
+.desk dialog.timerDialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  animation: none;
+}
+.desk .timer.immersive {
+  --face: min(80vw, 62dvh, 760px);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  align-content: safe center;
+  padding: max(20px, env(safe-area-inset-top)) 12px
+    max(20px, env(safe-area-inset-bottom));
+  gap: clamp(20px, 4dvh, 60px);
+  border-radius: 0;
+  background:
+    radial-gradient(ellipse at 50% 46%, #53385677, transparent 62%),
+    radial-gradient(ellipse at 0 0, #403553, transparent 60%), #1c192b;
+}
+.desk .immersive .timerHeader {
+  justify-content: center;
+}
+.desk .immersive .screenToggle {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+}
+.desk .immersive .dial {
+  width: var(--face);
+  padding: clamp(5px, 1dvh, 12px);
+  box-shadow:
+    0 0 0 12px #fff1,
+    0 0 80px #ffb78315;
+}
+.desk .immersive .dial > div {
+  background: radial-gradient(ellipse at 35% 10%, #40354e, #272337 76%);
+}
+.desk .immersive .dial strong {
+  font-size: calc(var(--face) * 0.22);
+  line-height: 1.1;
+}
+.desk .immersive .dial small {
+  font-size: clamp(14px, calc(var(--face) * 0.04), 26px);
+}
+.desk .immersive .timerActions button {
+  min-width: clamp(80px, 9vw, 140px);
+  padding: 14px 18px;
+  font-size: 17px;
+}
+@media (max-width: 600px) {
+  .desk .immersive .timerHeader .row {
+    gap: 5px;
+  }
+  .desk .immersive .timerHeader .row button {
+    padding: 10px 9px;
+    font-size: 13px;
+  }
+  .desk .timer.immersive {
+    --face: min(80vw, 50dvh);
+    padding-top: max(68px, calc(env(safe-area-inset-top) + 56px));
+  }
+  .desk .immersive .timerActions button {
+    padding: 12px;
+    font-size: 15px;
+  }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .desk .timer.immersive {
+    --face: min(46vw, 80dvh);
+    grid-template-columns: var(--face) minmax(0, 340px);
+    grid-template-rows: auto auto;
+    justify-content: center;
+    align-items: center;
+    padding: 12px 64px 12px 16px;
+    gap: 16px 26px;
+  }
+  .desk .immersive .dial {
+    grid-column: 1;
+    grid-row: 1 / 3;
+  }
+  .desk .immersive .timerHeader,
+  .desk .immersive .timerActions {
+    grid-column: 2;
+  }
+  .desk .immersive .row {
+    gap: 6px;
+  }
+  .desk .immersive .row button {
+    min-width: 0;
+    padding: 10px clamp(5px, 1vw, 10px);
+    font-size: clamp(12px, 2.1vw, 14px);
+  }
+}
 .desk .dial {
   width: min(92%, 350px);
   aspect-ratio: 1;

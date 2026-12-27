@@ -38,6 +38,8 @@ const paths = {
   Edit: "M4 16l12-12 4 4L8 20l-5 1zM14 6l4 4",
   Delete: "M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
   Copy: "M8 8h13v13H8zM16 4H4v12",
+  Expand: "M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5",
+  Collapse: "M4 9h5V4m6 0v5h5M9 20v-5H4m16 0h-5v5",
 };
 export function Icon({ name }: { name: keyof typeof paths }) {
   return (
