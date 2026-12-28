@@ -10,7 +10,7 @@ const {
   remote,
 } = require("./github-release.cjs");
 const [version, ...flags] = process.argv.slice(2);
-const branch = "tasakara-android-release";
+const branch = "main";
 const tag = "v" + version;
 const check = (value, reason) => {
   if (!value) throw Error(reason);
