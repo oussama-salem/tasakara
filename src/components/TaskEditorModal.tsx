@@ -22,6 +22,7 @@ import { AnimatedButton } from "./AnimatedButton";
 import { Label, Field, Choices, row } from "./Controls";
 type Props = {
   visible: boolean;
+  initialDate?: string;
   task?: TaskInput | null;
   editing?: boolean;
   onClose: () => void;
@@ -41,7 +42,7 @@ const leads = [
   "Custom",
 ] as const;
 const mins = [-2, -1, 1, 10, 30, 60, 1440];
-function Editor({ task, editing, onSubmit, onClose }: Props) {
+function Editor({ task, initialDate, editing, onSubmit, onClose }: Props) {
   const { colors, reduced, fr } = useAppTheme(),
     { settings } = useUserSettings(),
     insets = useSafeAreaInsets();
@@ -50,7 +51,7 @@ function Editor({ task, editing, onSubmit, onClose }: Props) {
     return (
       task ?? {
         title: "",
-        date: format(d, "yyyy-MM-dd"),
+        date: initialDate ?? format(d, "yyyy-MM-dd"),
         time: format(d, "HH:mm"),
         priority: settings.defaultPriority,
       }

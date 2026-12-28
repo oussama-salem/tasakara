@@ -12,26 +12,16 @@ $keys=Join-Path $HOME '.tasakara-release'
 $env:TASAKARA_STORE=Join-Path $keys 'tasakara.p12'
 $secret=Join-Path $keys 'password.dpapi'
 if(!$Emulators){
- if(!(Test-Path -LiteralPath $keys)){
-   [void](New-Item -ItemType Directory -Path $keys)
-   $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-   icacls.exe $keys /inheritance:r /grant:r "*${sid}:(OI)(CI)F" | Out-Null
-   if($LASTEXITCODE){throw 'Unable to protect signing directory'}
- }
- if(!(Test-Path $secret)){
-   if(Test-Path $env:TASAKARA_STORE){throw 'Signing credentials missing for existing key'}
-   $bytes=New-Object byte[] 36
-   [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-   [Convert]::ToBase64String($bytes) | ConvertTo-SecureString -AsPlainText -Force | ConvertFrom-SecureString | Set-Content -LiteralPath $secret
- }
- $secure=Get-Content -LiteralPath $secret | ConvertTo-SecureString
- $env:TASAKARA_STORE_PASS=[Net.NetworkCredential]::new('',$secure).Password
- if(!(Test-Path $env:TASAKARA_STORE)){
-   keytool.exe -genkeypair -keystore $env:TASAKARA_STORE -storetype PKCS12 -alias tasakara -keyalg RSA -keysize 3072 -validity 10950 -dname "CN=Tasakara Android Release" -storepass:env TASAKARA_STORE_PASS
-   if($LASTEXITCODE){throw 'Signing key creation failed'}
- }
+ if(!(Test-Path -LiteralPath $secret -PathType Leaf) -or !(Test-Path -LiteralPath $env:TASAKARA_STORE -PathType Leaf)){throw 'Existing release keystore and protected password are required.'}
 }
 try{
+ if(!$Emulators){
+   $secure=Get-Content -LiteralPath $secret | ConvertTo-SecureString
+   $env:TASAKARA_STORE_PASS=[Net.NetworkCredential]::new('',$secure).Password
+   $cert=keytool.exe -list -v -keystore $env:TASAKARA_STORE -storepass:env TASAKARA_STORE_PASS -alias tasakara
+   if($LASTEXITCODE -or !(($cert -replace ':','') -match '406f345b37cbde74c34e091005143260e2b04dc5ee2e0ed2347aa046892d2a26')){throw 'Release signing certificate mismatch'}
+   Write-Output 'Verified original Android release identity.'
+ }
  if($PrepareKey){return}
  if(!$SkipPrebuild){
    & .\node_modules\.bin\expo.cmd prebuild --platform android --no-install
@@ -45,6 +35,6 @@ try{
    .\gradlew.bat :app:assembleRelease "-PreactNativeArchitectures=$abis" "-Dorg.gradle.jvmargs=-Xmx2500m -XX:MaxMetaspaceSize=896m -Dfile.encoding=UTF-8" --no-parallel --max-workers=3 --console=plain
    if($LASTEXITCODE){throw 'Android build failed'}
  }finally{Pop-Location}
- $dest=if($Emulators){'emulator-test.apk'}else{'Tasakara.apk'}
+ $dest=if($Emulators){'emulator-test.apk'}else{'Taskara.apk'}
  Copy-Item -LiteralPath android\app\build\outputs\apk\release\app-release.apk -Destination ".expo\$dest"
 }finally{$env:TASAKARA_STORE_PASS=$null;$env:TASAKARA_EMULATORS=$null}

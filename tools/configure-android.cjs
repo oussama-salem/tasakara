@@ -54,12 +54,12 @@ const notifications =
 function addExpiryGuard(file, anchor, guard) {
   const target = notifications + file;
   const source = fs.readFileSync(target, "utf8");
-  if (source.includes("// Tasakara deadline")) return;
+  if (source.includes("// Taskara deadline")) return;
   if (!source.includes(anchor))
     throw Error("Review Expo notification handling in " + file);
   fs.writeFileSync(
     target,
-    source.replace(anchor, "// Tasakara deadline\n" + guard + "\n" + anchor),
+    source.replace(anchor, "// Taskara deadline\n" + guard + "\n" + anchor),
   );
 }
 addExpiryGuard(
@@ -68,7 +68,7 @@ addExpiryGuard(
   `
       val expiresAt = notification.notificationRequest.content.body?.optLong("expiresAt", 0L) ?: 0L
       if (expiresAt > 0 && System.currentTimeMillis() >= expiresAt) {
-        Log.d("Tasakara", "Tasakara expired reminder suppressed")
+        Log.d("Taskara", "Taskara expired reminder suppressed")
         return@launch
       }
 `,

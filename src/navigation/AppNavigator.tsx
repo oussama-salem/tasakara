@@ -129,7 +129,7 @@ export function AppNavigator() {
     return (
       <View style={styles.loading}>
         <ActivityIndicator color={colors.primary} />
-        <Text style={styles.loadingText}>Loading Tasakara...</Text>
+        <Text style={styles.loadingText}>Loading Taskara...</Text>
       </View>
     );
   }

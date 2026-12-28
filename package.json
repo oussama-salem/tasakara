@@ -1,6 +1,6 @@
 {
-  "name": "tasakara",
-  "version": "1.2.0",
+  "name": "taskara",
+  "version": "1.2.1",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
@@ -9,7 +9,7 @@
     "web": "expo start --web",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "build:website": "expo export --platform web --clear --max-workers 2 --output-dir web-build",
+    "build:website": "expo export --platform web --clear --max-workers 2 --output-dir web-build && node tools/web-meta.cjs",
     "website": "node tools/web-server.cjs web-build 4190"
   },
   "dependencies": {

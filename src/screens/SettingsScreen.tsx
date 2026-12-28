@@ -41,9 +41,9 @@ export function SettingsScreen() {
   function run(promise: Promise<unknown>, message?: string) {
     void promise
       .then(() => {
-        if (message) Alert.alert("Tasakara", message);
+        if (message) Alert.alert("Taskara", message);
       })
-      .catch((e) => Alert.alert("Tasakara", getValidationMessage(e)));
+      .catch((e) => Alert.alert("Taskara", getValidationMessage(e)));
   }
   function confirm(
     title: string,
@@ -298,7 +298,7 @@ export function SettingsScreen() {
             onPress={() =>
               confirm(
                 "Permanently delete your account?",
-                "This removes your sign-in and all Tasakara data. This cannot be undone.",
+                "This removes your sign-in and all Taskara data. This cannot be undone.",
                 () => deleteAccount(current),
               )
             }
@@ -306,13 +306,13 @@ export function SettingsScreen() {
         </GlassCard>
       )}
       <AnimatedButton
-        label={"About Tasakara · " + config.expo.version}
+        label={"About Taskara · " + config.expo.version}
         variant="ghost"
         onPress={() => show(!about)}
       />
       {about && (
         <GlassCard>
-          <Label title>Tasakara</Label>
+          <Label title>Taskara</Label>
           <Label muted>
             A planner for tasks, focus and optional cycle tracking. Your device
             settings stay here. Tasks and timers work offline.

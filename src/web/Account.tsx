@@ -1,3 +1,4 @@
+import config from "../../app.json";
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useAppTheme } from "../context/ThemeContext";
@@ -104,7 +105,7 @@ export function Account({ close }: { close: () => void }) {
           {mode === "Sign Up"
             ? "Create account"
             : mode === "Login"
-              ? "Enter Tasakara"
+              ? "Enter Taskara"
               : "Send reset link"}
         </button>
         <div className="between">
@@ -154,7 +155,7 @@ export function Settings() {
           ? "Permanently erase this device-only planner?"
           : clear
             ? "Clear cached data and sign out?"
-            : "Sign out of Tasakara?",
+            : "Sign out of Taskara?",
       )
     )
       void run(async () => {
@@ -381,7 +382,7 @@ export function Settings() {
             </button>
           </Card>
         )}
-        <small>Tasakara · React web edition 1.2</small>
+        <small>Taskara · Web · {config.expo.version}</small>
       </div>
     </div>
   );

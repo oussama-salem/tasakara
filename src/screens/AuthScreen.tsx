@@ -339,7 +339,7 @@ function AuthCard() {
           {success ? <Text style={styles.success}>{success}</Text> : null}
 
           <AnimatedButton
-            label={mode === "login" ? "Enter Tasakara" : "Create Account"}
+            label={mode === "login" ? "Enter Taskara" : "Create Account"}
             onPress={onSubmit}
             loading={authLoading}
           />

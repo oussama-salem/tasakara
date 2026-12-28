@@ -1,6 +1,6 @@
-# Tasakara · React web edition
+# Taskara · React web edition
 
-Open [Tasakara on this computer](http://127.0.0.1:4190/) in Edge. The server listens only on this computer. If it is stopped, open PowerShell in the delivered **Tasakara-Release\Website** folder and run `npm.cmd start`. This uses the installed Node.js runtime and the included production build. No package installation is needed for the prebuilt site. Keep that terminal open while using the site.
+Visit [Taskara on the web](https://tasakara.vercel.app) or open [Taskara on this computer](http://127.0.0.1:4190/) in Edge. The server listens only on this computer. If it is stopped, open PowerShell in the delivered **Taskara-Release\Website** folder and run `npm.cmd start`. This uses the installed Node.js runtime and the included production build. No package installation is needed for the prebuilt site. Keep that terminal open while using the site.
 
 ## Connecting Android
 
@@ -20,7 +20,7 @@ A browser needs permission and an open page for reminders. Sleeping tabs and dev
 
 ## Source and production export
 
-The delivered **Tasakara-React-Source.zip** includes the React 19 and TypeScript project with shared domain logic. The browser interface uses React DOM in `src/navigation/AppNavigator.web.tsx`, `src/navigation/Welcome.web.tsx` and `src/web`. It includes a separate desktop navigation layout, weekly agenda, task editor, Focus dial, Gym, Cycle, Settings and responsive styles. Expo and Metro compile these components and the shared data layer. The small index file in the build is the React application's browser entry point. Open the HTTP address above.
+The delivered **Taskara-React-Source.zip** includes the React 19 and TypeScript project with shared domain logic. The browser interface uses React DOM in `src/navigation/AppNavigator.web.tsx`, `src/navigation/Welcome.web.tsx` and `src/web`. It includes a separate desktop navigation layout, weekly agenda, task editor, Focus dial, Gym, Cycle, Settings and responsive styles. Expo and Metro compile these components and the shared data layer. The small index file in the build is the React application's browser entry point. Open the HTTP address above.
 
 To build from source, extract the ZIP into a separate folder and run these commands from its project root with Node.js and npm installed.
 
@@ -31,8 +31,8 @@ npm.cmd run build:website
 npm.cmd run website
 ```
 
-The source server also uses port 4190. Run one server at a time. `npm.cmd run web` starts the development environment. For public hosting, only the production export in **site** (or **web-build** in the project) belongs on an HTTPS host. Review Firebase rules, API restrictions and authorized domains before deployment. The site has not been published externally.
+The source server also uses port 4190. Run one server at a time. `npm.cmd run web` starts the development environment. For public hosting, only the production export in **site** (or **web-build** in the project) belongs on an HTTPS host. Review Firebase rules, API restrictions and authorized domains before deployment. Vercel builds the production branch with `npm ci` and `npm run build:website`, serving `web-build`. The download button always links to the latest stable GitHub asset named `Taskara.apk`.
 
 ## Verification
 
-Microsoft Edge tested local mode against the production export. Separate QA builds used Firebase Auth and Realtime Database emulators under demo-tasakara. A web-created task appeared on Android. Completing it on Android updated the open website. Reopening it on the website updated the phone. The test also checked cycle and workout records, reloading and signing out. No production user accounts were used.
+Microsoft Edge tested local mode against the production export. Separate QA builds used Firebase Auth and Realtime Database emulators under demo-tasakara. Two independent browser profiles exchanged completion and reopening events. In the Android interoperability test, a web-created task appeared on Android. Completing it on Android updated the open website. Reopening it on the website updated the phone. The browser retained the session after reloading. Separate rule checks covered workout and cycle records. No production user accounts were used.

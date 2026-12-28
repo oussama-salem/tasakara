@@ -27,11 +27,12 @@ export function LogoMark({ size = 78, subtitle }: LogoMarkProps) {
         }}
       >
         <Image
+          accessibilityLabel="Taskara mascot"
           source={require("../../assets/logo.png")}
           style={{ width: size, height: size, flexShrink: 0 }}
         />
       </View>
-      <Text style={styles.title}>Tasakara</Text>
+      <Text style={styles.title}>Taskara</Text>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
     </View>
   );

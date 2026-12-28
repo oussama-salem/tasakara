@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Tasakara",
+    "name": "Taskara",
     "slug": "tasakara",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "default",
     "icon": "./assets/logo.png",
     "userInterfaceStyle": "automatic",
@@ -24,7 +24,7 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.anonymous.tasakara",
       "allowBackup": false,
-      "versionCode": 4,
+      "versionCode": 5,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",

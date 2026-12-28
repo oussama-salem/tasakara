@@ -19,6 +19,7 @@ const assets = {
   ".js": "text/javascript",
   ".html": "text/html; charset=utf-8",
   ".webp": "image/webp",
+  ".webmanifest": "application/manifest+json",
   ".json": "application/json",
   ".wasm": "application/wasm",
 };
@@ -57,7 +58,7 @@ http
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "no-cache",
       "Referrer-Policy": "no-referrer",
-      "X-Tasakara": "planner",
+      "X-Taskara": "planner",
       "X-Frame-Options": "DENY",
     });
     if (req.method === "HEAD") res.end();
@@ -67,5 +68,5 @@ http
         .pipe(res);
   })
   .listen(port, host, () =>
-    console.log("Tasakara running at http://" + host + ":" + port),
+    console.log("Taskara running at http://" + host + ":" + port),
   );

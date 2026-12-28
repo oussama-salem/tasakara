@@ -259,7 +259,7 @@ export function AppNavigator() {
   useEffect(() => {
     if (page === "Cycle" && !settings.showPeriod) route("Overview");
     main.current?.scrollTo({ top: 0 });
-    document.title = "Tasakara · " + (user ? page : "Daily planner");
+    document.title = user ? "Taskara · " + page : "Taskara";
   }, [page, settings.showPeriod, user]);
   useEffect(() => {
     if (!message) return;
@@ -288,7 +288,7 @@ export function AppNavigator() {
           : store.current.known
             ? "Synced"
             : "Connecting";
-  if (initializing) return <div className="boot">Tasakara</div>;
+  if (initializing) return <div className="boot">Taskara</div>;
   const home = !user;
   return (
     <UI.Provider
@@ -314,7 +314,7 @@ export function AppNavigator() {
           <>
             <aside>
               <button className="brand" onClick={() => navigate("Overview")}>
-                <b>✓</b>Tasakara
+                <b>✓</b>Taskara
               </button>
               <small>WORKSPACE</small>
               <nav>

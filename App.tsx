@@ -1,3 +1,4 @@
+import { refreshChannelNames } from "./src/services/notificationService";
 import { Component, PropsWithChildren, useEffect, useState } from "react";
 import { ActivityIndicator, View, Text, Button } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -18,7 +19,7 @@ class Boundary extends Component<PropsWithChildren> {
   render() {
     return this.state.failed ? (
       <View style={{ flex: 1, justifyContent: "center", padding: 32 }}>
-        <Text>Tasakara could not open this view.</Text>
+        <Text>Taskara could not open this view.</Text>
         <Button
           title="Try again"
           onPress={() => this.setState({ failed: false })}
@@ -47,6 +48,7 @@ export default function App() {
   });
   const [timeout, setTimeoutReached] = useState(false);
   useEffect(() => {
+    void refreshChannelNames().catch(() => {});
     const timer = setTimeout(() => setTimeoutReached(true), 5000);
     return () => clearTimeout(timer);
   }, []);

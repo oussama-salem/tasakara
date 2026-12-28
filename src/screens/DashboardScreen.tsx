@@ -1,3 +1,4 @@
+import { WeekAgenda } from "../components/WeekAgenda";
 import { Orbit } from "../components/Orbit";
 import { GymPlan } from "./GymPlan";
 import { useEffect, useRef, useState } from "react";
@@ -44,7 +45,7 @@ export function DashboardScreen() {
   const { tasks, create, incompleteCount, completedCount } = useTasks(),
     { sessions } = usePomodoro();
   const [gym, showGym] = useState(false);
-  const [editor, open] = useState(false);
+  const [editor, open] = useState<string | null>(null);
   const now = useNow(store.timer.phase === "running" ? 1000 : 30000);
   const today = format(now, "yyyy-MM-dd"),
     due = tasks.filter((t) => t.date === today),
@@ -105,7 +106,7 @@ export function DashboardScreen() {
               style={{ width: 48, height: 48, flexShrink: 0 }}
             />
           </View>
-          <Label title>Tasakara</Label>
+          <Label title>Taskara</Label>
         </View>
         <Pressable
           onPress={store.retry}
@@ -197,7 +198,7 @@ export function DashboardScreen() {
           <AnimatedButton
             label={fr ? "+ Tâche" : "+ Add task"}
             style={{ flexGrow: 1 }}
-            onPress={() => open(true)}
+            onPress={() => open("")}
           />
           <AnimatedButton
             label={fr ? "Mes tâches" : "My tasks"}
@@ -272,6 +273,12 @@ export function DashboardScreen() {
           }}
         />
       )}
+      <WeekAgenda
+        today={today}
+        tasks={tasks}
+        add={open}
+        viewTasks={() => nav.navigate("Tasks")}
+      />
       <GlassCard>
         <View style={[row, { justifyContent: "space-between" }]}>
           <Label title>{fr ? "Programme" : "Your agenda"}</Label>
@@ -332,8 +339,9 @@ export function DashboardScreen() {
         )}
       </GlassCard>
       <TaskEditorModal
-        visible={editor}
-        onClose={() => open(false)}
+        visible={editor !== null}
+        initialDate={editor || undefined}
+        onClose={() => open(null)}
         onSubmit={create}
       />
     </ScreenContainer>

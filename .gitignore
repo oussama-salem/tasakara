@@ -53,3 +53,6 @@ firebase auth.txt
 *.apk
 *.aab
 *.dpapi
+service-account*.json
+.env.*
+!.env.example

@@ -32,7 +32,7 @@ async function channel(sound: boolean, vibrate: boolean) {
   if (Platform.OS === "android")
     await N.setNotificationChannelAsync(id, {
       name:
-        "Tasakara " +
+        "Taskara " +
         (sound ? "sound" : "quiet") +
         (vibrate ? " & vibration" : ""),
       importance: N.AndroidImportance.HIGH,
@@ -41,6 +41,17 @@ async function channel(sound: boolean, vibrate: boolean) {
       lockscreenVisibility: N.AndroidNotificationVisibility.PRIVATE,
     });
   return id;
+}
+// Refresh the visible names of channels created before the rebrand.
+export async function refreshChannelNames() {
+  if (Platform.OS !== "android") return;
+  const channels = await N.getNotificationChannelsAsync();
+  for (const { id, name } of channels ?? []) {
+    const match = /^taskara-private-([01])([01])$/.exec(id);
+    if (match && !name?.startsWith("Taskara ")) {
+      await channel(match[1] === "1", match[2] === "1");
+    }
+  }
 }
 export async function requestNotificationPermissions() {
   if (Platform.OS === "web")
@@ -167,7 +178,7 @@ export function reconcile(
       Platform.OS === "web" ? [] : await N.getAllScheduledNotificationsAsync();
     const desired = new Map(entries.map((e) => [e.id, e]));
     const version = (e: (typeof entries)[number]) =>
-      [e.at, e.expiresAt, e.body, channelId].join("|");
+      ["Taskara", e.at, e.expiresAt, e.body, channelId].join("|");
     if (Platform.OS !== "web") {
       for (const { request: n } of await N.getPresentedNotificationsAsync()) {
         if (
@@ -199,7 +210,7 @@ export function reconcile(
           const ms = e.at - Date.now();
           if (ms > 0) web.set(e.id, setTimeout(send, Math.min(ms, 2147483647)));
           else if (currentAlert(e.expiresAt))
-            new Notification("Tasakara", { body: e.body });
+            new Notification("Taskara", { body: e.body });
         };
         send();
         continue;
@@ -207,7 +218,7 @@ export function reconcile(
       await N.scheduleNotificationAsync({
         identifier: e.id,
         content: {
-          title: "Tasakara",
+          title: "Taskara",
           body: e.body,
           sound: prefs.sound ? "default" : false,
           data: {

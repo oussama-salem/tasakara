@@ -1,4 +1,4 @@
-param([string]$Apk='.expo\Tasakara.apk')
+param([string]$Apk='.expo\Taskara.apk')
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot)
 if(!$env:ANDROID_HOME){$env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"}
@@ -7,13 +7,15 @@ $env:Path="$env:JAVA_HOME\bin;$env:Path"
 $bt=Join-Path $env:ANDROID_HOME 'build-tools\36.0.0'
 $f=Get-Item -LiteralPath $Apk
 $cert=& "$bt\apksigner.bat" verify --verbose --print-certs $f.FullName
-if($LASTEXITCODE -or !($cert -match 'CN=Tasakara Android Release') -or ($cert -match 'Android Debug')){throw 'Unexpected signer or invalid signature'}
+if($LASTEXITCODE -or !($cert -match 'SHA-256 digest: 406f345b37cbde74c34e091005143260e2b04dc5ee2e0ed2347aa046892d2a26') -or !($cert -match 'CN=Tasakara Android Release') -or ($cert -match 'Android Debug')){throw 'Unexpected signer or invalid signature'}
 $cert | Select-String 'Verified using|Signer #1 certificate (DN|SHA-256 digest)'
 & "$bt\zipalign.exe" -c -P 16 4 $f.FullName
 if($LASTEXITCODE){throw 'Alignment check failed'}
+$config=(Get-Content -LiteralPath app.json -Raw|ConvertFrom-Json).expo
+$meta=[regex]::Escape("name='com.anonymous.tasakara' versionCode='$($config.android.versionCode)' versionName='$($config.version)'")
 $info=& "$bt\aapt.exe" dump badging $f.FullName
 $info | Select-String "^package:|^sdkVersion|^targetSdkVersion|^application-label:|^application-icon|^uses-permission:|^native-code|^launchable-activity" | ForEach-Object Line
-if(!($info -match "name='com.anonymous.tasakara' versionCode='4' versionName='1.2.0'") -or !($info -match "^application-label:'Tasakara'") -or !($info -match '^application-icon') -or ($info -match 'application-debuggable|SYSTEM_ALERT_WINDOW|EXTERNAL_STORAGE|RECORD_AUDIO|AD_ID|USE_BIOMETRIC|USE_FINGERPRINT|INSTALL_REFERRER|BADGE_COUNT')){throw 'Unexpected Android metadata'}
+if(!($info -match $meta) -or !($info -match "^application-label:'Taskara'") -or !($info -match '^application-icon') -or ($info -match 'application-debuggable|SYSTEM_ALERT_WINDOW|EXTERNAL_STORAGE|RECORD_AUDIO|AD_ID|USE_BIOMETRIC|USE_FINGERPRINT|INSTALL_REFERRER|BADGE_COUNT')){throw 'Unexpected Android metadata'}
 $xml=& "$bt\aapt.exe" dump xmltree $f.FullName AndroidManifest.xml
 if($xml -match 'usesCleartextTraffic.*0xffffffff|allowBackup.*0xffffffff|debuggable.*0xffffffff'){throw 'Unsafe manifest flags'}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -36,7 +38,7 @@ try{
    $mem=[IO.MemoryStream]::new()
    $stream.CopyTo($mem);$stream.Dispose()
    $native=[Text.Encoding]::ASCII.GetString($mem.ToArray());$mem.Dispose()
-   if($native.Contains('Tasakara expired reminder suppressed')){$guardFound=$true;break}
+   if($native.Contains('Taskara expired reminder suppressed')){$guardFound=$true;break}
  }
  if(!$guardFound){throw 'Native notification deadline guard missing from DEX'}
  Write-Output 'Native notification deadline guard found in DEX'

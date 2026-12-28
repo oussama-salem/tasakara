@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Image } from "react-native";
 import { useAuth } from "../context/AuthContext";
 const css = `
 .tk{--ink:#301f31;--berry:#9f3150;min-height:100%;flex:1;overflow:auto;background:radial-gradient(ellipse at 82% 40%,#ffddca,transparent 48%),#fff8ef;color:var(--ink);font:17px Nunito_500Medium,system-ui,sans-serif}
@@ -8,7 +9,6 @@ const css = `
 .tk strong,.tk h1{font-family:Poppins_700Bold,system-ui,sans-serif}
 .tk strong{font-size:27px;letter-spacing:-1px}
 .tk .brand{display:flex;gap:12px;align-items:center}
-.tk .check{display:grid;place-items:center;color:white;width:39px;height:39px;background:linear-gradient(145deg,#f79573,#ae3256);border-radius:14px;box-shadow:0 4px #962949;transform:rotate(-8deg);font:900 25px system-ui}
 .tk button{font:16px Nunito_700Bold,system-ui;cursor:pointer;color:var(--ink);padding:13px 24px;border:1px solid #48213944;border-radius:40px;background:#fff9f494;transition:transform .18s,box-shadow .18s}
 .tk button:hover{transform:translateY(-3px);box-shadow:0 10px 20px #a0424c20}
 .tk button:focus-visible{outline:3px solid #117974;outline-offset:5px}
@@ -37,6 +37,12 @@ const css = `
 .tk .lilac{left:5%;bottom:10%;background:radial-gradient(circle at 30% 25%,#faeaff,#bf9ae0 44%,#80549a 85%);animation-delay:-2s}
 .tk .star{position:absolute;font-size:5em;right:4%;top:31%;color:#fffaf0;text-shadow:0 4px #d47e70}
 .tk footer{border-top:1px solid #71384122;padding:25px 0;gap:14px;color:#755968;font-size:15px;flex-wrap:wrap}
+.tk .download{display:inline-flex;align-items:center;justify-content:center;gap:11px;border-radius:32px;font:16px Nunito_700Bold,system-ui;text-decoration:none;color:#fff;background:#185950;box-shadow:0 4px #103f39;padding:14px 22px;transition:transform .18s,box-shadow .18s}
+.tk .download:hover{transform:translateY(-2px);box-shadow:0 6px #103f39}
+.tk .download:focus-visible{outline:3px solid #117974;outline-offset:6px}
+.tk .getapp{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:26px}
+.tk .getapp span{font-size:14px;color:#715565}
+@media(max-width:480px){.tk .getapp{gap:10px;margin-top:18px}.tk .getapp span{display:none}.tk .brand{gap:6px}.tk .cta{row-gap:15px}}
 @keyframes floatpad{50%{transform:translateY(-3%) rotateY(-8deg) rotateX(7deg) rotateZ(-5deg)}}
 @keyframes bob{50%{transform:translateY(-16%)}}
 @media(max-width:850px){.tk main{flex-direction:column;padding:32px 0}.tk article{width:100%}.tk h1{font-size:clamp(48px,10vw,76px)}.tk .scene{width:min(96%,420px);font-size:min(2.1vw,10px)}.tk p{font-size:18px}.tk header{padding:18px 0}.tk strong{font-size:22px}.tk button,.tk .primary{font-size:15px;padding:13px 17px}.tk .cta{gap:10px}}
@@ -55,8 +61,12 @@ export function Welcome({ login }: { login: () => void }) {
       <style>{css}</style>
       <header>
         <div className="brand">
-          <span className="check">✓</span>
-          <strong>Tasakara</strong>
+          <Image
+            source={require("../../assets/logo.png")}
+            style={{ width: 50, height: 50 }}
+            accessibilityLabel="Taskara mascot"
+          />
+          <strong>Taskara</strong>
         </div>
         <button onClick={login}>Sign in ↗</button>
       </header>
@@ -97,6 +107,28 @@ export function Welcome({ login }: { login: () => void }) {
             {error ||
               "Sign in with the same account on Android and web to sync your planner."}
           </small>
+          <div className="getapp">
+            <a
+              className="download"
+              href="https://github.com/oussama-salem/tasakara/releases/latest/download/Taskara.apk"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+              </svg>
+              Download Android APK
+            </a>
+            <span>Android 7.0 or newer</span>
+          </div>
         </article>
         <div className="scene" aria-hidden="true">
           <div className="halo" />
@@ -125,7 +157,7 @@ export function Welcome({ login }: { login: () => void }) {
         </div>
       </main>
       <footer>
-        <span>Tasakara · Daily planner</span>
+        <span>Taskara · Daily planner</span>
         <span>
           Tasks &nbsp; / &nbsp; Focus &nbsp; / &nbsp; Gym &nbsp; / &nbsp;
           Optional cycle tracking

@@ -68,3 +68,22 @@ describe("task editor", () => {
     }
   });
 });
+
+it("keeps the selected agenda date in a new task", async () => {
+  const submit = jest.fn();
+  const ui = render(
+    <TaskEditorModal
+      visible
+      initialDate="2027-01-04"
+      onSubmit={submit}
+      onClose={jest.fn()}
+    />,
+  );
+  fireEvent.changeText(ui.getByLabelText("Title"), "Prepare meeting notes");
+  fireEvent.press(ui.getByLabelText("Add task"));
+  await waitFor(() =>
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({ date: "2027-01-04" }),
+    ),
+  );
+});
