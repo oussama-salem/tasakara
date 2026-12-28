@@ -6,7 +6,7 @@ const { createHash } = require("node:crypto");
 const repo = "oussama-salem/tasakara";
 const api = "https://api.github.com/repos/" + repo;
 const production = "https://tasakara.vercel.app";
-const branch = "tasakara-android-release";
+const branch = "main";
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const check = (ok, reason) => {
   if (!ok) throw Error(reason);
