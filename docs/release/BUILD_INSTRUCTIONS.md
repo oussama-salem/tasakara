@@ -23,7 +23,7 @@ The script uses a local release keystore and Windows DPAPI-protected password un
 
 ## Publishing a stable release
 
-Use the Windows signing profile with Git Credential Manager signed in to the repository. Run from a clean checkout of `tasakara-android-release`. Review and commit the product changes first. Include a short English entry such as `## 1.2.2 (6)` in the [changelog](CHANGELOG.md) or let the script collect commit subjects since the last stable tag. Commit messages used for release notes must be suitable for public readers.
+Use the Windows signing profile with Git Credential Manager signed in to the repository. Run from a clean checkout of `main`. Review and commit the product changes first. Include a short English entry such as `## 1.2.2 (6)` in the [changelog](CHANGELOG.md) or let the script collect commit subjects since the last stable tag. Commit messages used for release notes must be suitable for public readers.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Version 1.2.2
@@ -35,7 +35,7 @@ The script pushes the tested commit and tag, checks Vercel and verifies the rele
 
 After a network interruption or to publish a reviewed draft, keep the same checkout, tag and ignored `.expo/releases` directory. Resolve the reported issue and run the same command with `-Resume`. Without a checkpoint, rerun the original command. A conflicting tag, release or asset stops the operation. Do not repoint a published tag. Use a new version for a changed binary.
 
-Use `git push origin tasakara-android-release` for ordinary website updates. Documentation edits alone do not need an APK release. Review the branch diff and fast-forward the default branch for changes that should appear on the GitHub homepage.
+Use `git push origin main` for ordinary website updates. Documentation edits alone do not need an APK release.
 
 ## Isolated Firebase checks
 
